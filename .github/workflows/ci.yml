@@ -1,0 +1,117 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # Before the scaffold (pf#1) lands there is no package.json: report it and pass. Once it
+      # exists the build and smoke run. A build script without a check script fails the job.
+      - name: Detect the Node project
+        id: node
+        run: |
+          if [ ! -f package.json ]; then
+            echo "no package.json yet"
+            echo "present=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo "present=true" >> "${GITHUB_OUTPUT}"
+          has_script() { node -e 'process.exit((require("./package.json").scripts||{})[process.argv[1]]?0:1)' "$1"; }
+          if has_script check; then
+            echo "check=true" >> "${GITHUB_OUTPUT}"
+          elif has_script build; then
+            echo "::error::package.json has a build script but no check script (the Playwright smoke)"
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.node.outputs.present == 'true' && hashFiles('.nvmrc') != ''
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install dependencies
+        if: steps.node.outputs.present == 'true'
+        run: npm ci
+      - name: Build
+        if: steps.node.outputs.present == 'true'
+        run: npm run build
+      - name: Install Chromium for the Playwright smoke
+        if: steps.node.outputs.check == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Playwright smoke
+        if: steps.node.outputs.check == 'true'
+        run: npm run check
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # From the v8.30.1 release's gitleaks_8.30.1_checksums.txt.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The binary, not gitleaks-action, which needs a paid licence for organization repos.
+      - name: Install gitleaks (checksum-pinned)
+        run: |
+          cd "${RUNNER_TEMP}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLo "${tarball}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum -c -
+          tar -xzf "${tarball}" gitleaks
+      # Scanner policy comes only from the gated root .gitleaks.toml: delete every other checkout
+      # .semgrepignore, .gitleaks.toml and .gitleaksignore (any depth, any case, .git never
+      # entered), naming each path but never printing its contents. A real directory with one of
+      # those names holds scan targets: fail, keep it.
+      - name: Neutralize checkout scanner configs
+        run: |
+          set -o pipefail
+          find . -name .git -prune -o -path ./.gitleaks.toml -o \( -iname .semgrepignore \
+            -o -iname .gitleaks.toml -o -iname .gitleaksignore \) -prune -print0 |
+            while IFS= read -r -d '' path; do
+              if [ -d "$path" ] && [ ! -L "$path" ]; then
+                printf '::error::scanner config name on a directory, left intact: %q\n' "$path"
+                exit 1
+              fi
+              printf 'ignored checkout scanner config: %q\n' "$path"
+              rm -f -- "$path"
+            done
+      # Each scan names its range, so every commit in it is scanned, including a secret added
+      # and then removed.
+      - name: Scan the PR's commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 -v \
+            --config .gitleaks.toml --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+      # The ref is tested in the shell: a branch MAIN or Main never runs main's scan.
+      - name: Scan main's history
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::main's scan runs only for refs/heads/main"; exit 1; fi
+          "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 -v \
+            --config .gitleaks.toml --log-opts="${GITHUB_SHA}" .
