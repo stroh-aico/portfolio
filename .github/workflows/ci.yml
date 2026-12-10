@@ -102,9 +102,9 @@ jobs:
         run: |
           git show "${CONFIG_SHA}:.gitleaks.toml" > "${RUNNER_TEMP}/gitleaks.toml" ||
             printf '[extend]\nuseDefault = true\n' > "${RUNNER_TEMP}/gitleaks.toml"
-      # Each scan names its range: every commit is scanned, even a secret added then removed. `-m`
-      # includes merge-commit diffs (a secret added in conflict resolution); `--ignore-gitleaks-allow`
-      # stops a scanned commit from suppressing its own finding with an inline comment.
+      # Each scan names its range: every commit is scanned, even a secret added then removed.
+      # `-m` adds merge-commit diffs (a secret added in conflict resolution); `--ignore-gitleaks-allow`
+      # stops a scanned commit suppressing its own finding with an inline comment.
       - name: Scan the PR's commits
         if: github.event_name == 'pull_request'
         env:
