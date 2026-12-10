@@ -1,13 +1,16 @@
 # Gate paths for portfolio: a PR touching any of these is merged by Camden, never auto-merged.
 # Includes every global T3 path in harness-config policy/risk-tiers.yml plus the site's deploy
 # surface (D172). T3 labels are in gate-labels.txt. Matching is case-insensitive. Python 3.13
-# full_match globs; `**` matches zero or more directories.
+# full_match globs; `**` matches zero or more directories. Each root-anchored global pattern is
+# followed by its `**/` form, so it also matches under src/, public/ or any other directory.
 
 # Instructions and agent control entry points
 **/AGENTS.md
 **/CLAUDE.md
 agents/**
+**/agents/**
 skills/**
+**/skills/**
 **/.claude/**
 **/.codex/**
 **/.gemini/**
@@ -17,28 +20,38 @@ skills/**
 
 # Policy, CI, ownership and hooks
 policy/**
+**/policy/**
 .github/**
+**/.github/**
 CODEOWNERS
+**/CODEOWNERS
 **/.githooks/**
 **/.husky/**
 **/.pre-commit-config.yaml
 release-policy.yml
+**/release-policy.yml
 
 tests/acceptance/**
+**/tests/acceptance/**
 **/graders/**
 **/evals/**
 **/*.pem
 **/.env*
 **/secrets/**
 firmware/**/ota/**
+**/firmware/**/ota/**
 # Portfolio deploy surface (D172): Cloudflare Pages config, response headers, redirects, the
 # Lighthouse thresholds and every gitleaks control file
 wrangler.toml
+**/wrangler.toml
 wrangler.json
+**/wrangler.json
 wrangler.jsonc
+**/wrangler.jsonc
 **/_headers
 **/_redirects
 lighthouserc.json
+**/lighthouserc.json
 **/.gitleaks*
 # Windows 8.3 short names (ENGINE~1) resolve to a long name this list cannot see
 **/*~[0-9]*
