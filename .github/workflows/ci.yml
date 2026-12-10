@@ -79,13 +79,13 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
           echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum -c -
           tar -xzf "${tarball}" gitleaks
-      # Policy comes only from the root .gitleaks.toml: delete every other .semgrepignore,
-      # .gitleaks.toml or .gitleaksignore (any depth or case, .git skipped), naming each path,
-      # never its contents. A real directory by one of those names holds scan targets: fail.
+      # The checkout never sets policy: delete every .semgrepignore, .gitleaks.toml or
+      # .gitleaksignore (any depth or case, .git skipped), naming each path, never its contents.
+      # A real directory by one of those names holds scan targets: fail.
       - name: Neutralize checkout scanner configs
         run: |
           set -o pipefail
-          find . -name .git -prune -o -path ./.gitleaks.toml -o \( -iname .semgrepignore \
+          find . -name .git -prune -o \( -iname .semgrepignore \
             -o -iname .gitleaks.toml -o -iname .gitleaksignore \) -prune -print0 |
             while IFS= read -r -d '' path; do
               if [ -d "$path" ] && [ ! -L "$path" ]; then
@@ -95,6 +95,16 @@ jobs:
               printf 'ignored checkout scanner config: %q\n' "$path"
               rm -f -- "$path"
             done
+      # The scan config is the trusted commit's .gitleaks.toml (the PR's base, or main itself on a
+      # push), never the PR head's; with none there yet (bootstrap) it is the default rules.
+      - name: Load the scan config from the base
+        env:
+          CONFIG_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          if ! git show "${CONFIG_SHA}:.gitleaks.toml" > "${RUNNER_TEMP}/gitleaks.toml"; then
+            echo "no .gitleaks.toml at ${CONFIG_SHA}: using the default rules"
+            printf '[extend]\nuseDefault = true\n' > "${RUNNER_TEMP}/gitleaks.toml"
+          fi
       # Each scan names its range: every commit is scanned, even a secret added then removed.
       - name: Scan the PR's commits
         if: github.event_name == 'pull_request'
@@ -103,7 +113,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 -v \
-            --config .gitleaks.toml --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="${BASE_SHA}..${HEAD_SHA}" .
       # The ref is tested in the shell: a branch MAIN or Main never runs main's scan.
       - name: Scan main's history
         if: github.event_name != 'pull_request'
@@ -111,4 +121,4 @@ jobs:
           if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
             echo "::error::main's scan runs only for refs/heads/main"; exit 1; fi
           "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 -v \
-            --config .gitleaks.toml --log-opts="${GITHUB_SHA}" .
+            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="${GITHUB_SHA}" .
