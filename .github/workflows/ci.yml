@@ -21,7 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       # Before the scaffold (pf#1) lands there is no package.json: report it and pass. Once it
       # exists the build and smoke run. A build script without a check script fails the job.
@@ -103,20 +102,22 @@ jobs:
         run: |
           git show "${CONFIG_SHA}:.gitleaks.toml" > "${RUNNER_TEMP}/gitleaks.toml" ||
             printf '[extend]\nuseDefault = true\n' > "${RUNNER_TEMP}/gitleaks.toml"
-      # Each scan names its range: every commit is scanned, even a secret added then removed.
+      # Each scan names its range: every commit is scanned, even a secret added then removed. `-m`
+      # includes merge-commit diffs (a secret added in conflict resolution); `--ignore-gitleaks-allow`
+      # stops a scanned commit from suppressing its own finding with an inline comment.
       - name: Scan the PR's commits
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 -v \
-            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+          "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 --ignore-gitleaks-allow -v \
+            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="-m ${BASE_SHA}..${HEAD_SHA}" .
       # The ref is tested in the shell: a branch MAIN or Main never runs main's scan.
       - name: Scan main's history
         if: github.event_name != 'pull_request'
         run: |
           if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
             echo "::error::main's scan runs only for refs/heads/main"; exit 1; fi
-          "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 -v \
-            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="${GITHUB_SHA}" .
+          "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 --ignore-gitleaks-allow -v \
+            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="-m ${GITHUB_SHA}" .
