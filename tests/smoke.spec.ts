@@ -39,7 +39,7 @@ test('home page: no form, no cookies, no mailto or tel links', async ({ page, co
 });
 
 test('home page: every request goes to the preview origin', async ({ page, baseURL }) => {
-  const origin = new URL(baseURL as string).origin;
+  const origin = new URL(baseURL!).origin;
   const urls: string[] = [];
   page.on('request', (req) => urls.push(req.url()));
   await page.goto('/');
