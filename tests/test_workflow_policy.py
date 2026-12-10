@@ -50,7 +50,7 @@ class WorkflowPolicy(unittest.TestCase):
         return (ROOT / ".github" / "workflows" / "site-checks.yml").read_text(encoding="utf-8")
 
     def test_permissions_are_read_only_and_no_secrets(self):
-        self.assertEqual(re.findall(r"^\s*permissions:.*$", self.workflow, re.M), ["permissions:"])
+        self.assertEqual(re.findall(r"^[ \t]*permissions:.*$", self.workflow, re.M), ["permissions:"])
         self.assertRegex(self.workflow, r"(?m)^permissions:\n  contents: read\n(?!  )")
         self.assertNotIn("secrets.", self.workflow)
 
