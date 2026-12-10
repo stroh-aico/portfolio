@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-// Requests that leave the preview origin; data: URLs never hit the network.
+// Requests that leave the preview origin, compared as parsed origins (scheme, host and port);
+// an unparseable URL counts as outside. data: URLs never hit the network.
 function outsideOrigin(urls: string[], origin: string): string[] {
-  return urls.filter((u) => !u.startsWith(origin) && !u.startsWith('data:'));
+  return urls.filter((u) => !u.startsWith('data:') && URL.parse(u)?.origin !== origin);
 }
 
 test('origin filter: another port or a lookalike host is outside the preview origin', () => {
