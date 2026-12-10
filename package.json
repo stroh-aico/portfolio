@@ -10,12 +10,19 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "playwright test"
+    "check": "playwright test",
+    "check:smoke": "playwright test tests/smoke.spec.ts",
+    "check:a11y": "playwright test tests/a11y.spec.ts",
+    "check:links": "python scripts/check_links.py",
+    "check:lighthouse": "lhci autorun --config=lighthouserc.json",
+    "check:all": "npm run check:smoke && npm run check:a11y && npm run check:links && npm run check:lighthouse"
   },
   "dependencies": {
     "astro": "^7.4.14"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.17.0",
     "@playwright/test": "^1.65.2",
     "typescript": "^7.0.2"
   }
