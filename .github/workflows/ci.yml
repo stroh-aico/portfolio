@@ -30,7 +30,6 @@ jobs:
         run: |
           if [ ! -f package.json ]; then
             echo "no package.json yet"
-            echo "present=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           echo "present=true" >> "${GITHUB_OUTPUT}"
