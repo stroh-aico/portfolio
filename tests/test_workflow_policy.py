@@ -38,6 +38,19 @@ class LinkChecker(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_missing_fragment_fails_and_real_anchors_pass(self):
+        page = '<h2 id="here">h</h2><a name="old">o</a>'
+        bad = run_links({"index.html": '<a href="#nope">x</a>' + page})
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("#nope", bad.stdout)
+        bad = run_links({"index.html": '<a href="/b/#nope">x</a>', "b/index.html": page})
+        self.assertEqual(bad.returncode, 1)
+        good = run_links(
+            {"index.html": '<a href="#here">a</a><a href="/b/#here">b</a><a href="#old">c</a><a href="#top">d</a>' + page,
+             "b/index.html": page}
+        )
+        self.assertEqual(good.returncode, 0, good.stdout)
+
     def test_external_and_special_links_are_skipped(self):
         links = ["https://example.invalid/x", "//example.invalid/x", "mailto:a@b.c", "tel:1"]
         html = "".join(f'<a href="{link}">x</a>' for link in links)
@@ -70,7 +83,6 @@ class LighthouseThresholds(unittest.TestCase):
         ci = json.loads((ROOT / "lighthouserc.json").read_text(encoding="utf-8"))["ci"]
         self.assertEqual(ci["collect"]["numberOfRuns"], 3)
         self.assertNotIn("preset", ci["collect"].get("settings", {}))
-        self.assertEqual(ci["assert"]["aggregationMethod"], "median")
         asserts = ci["assert"]["assertions"]
         expected = {
             "categories:performance": ("minScore", 0.9),
@@ -82,6 +94,7 @@ class LighthouseThresholds(unittest.TestCase):
         for audit, (key, value) in expected.items():
             level, options = asserts[audit]
             self.assertEqual((level, options[key]), ("error", value), audit)
+            self.assertEqual(options.get("aggregationMethod"), "median", audit)
 
 
 if __name__ == "__main__":
