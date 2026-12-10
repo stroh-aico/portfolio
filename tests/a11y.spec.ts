@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const fixture = readFileSync('tests/fixtures/bad-image-no-alt.html', 'utf8');
@@ -10,7 +10,7 @@ const pages = (readdirSync('dist', { recursive: true, encoding: 'utf8' }) as str
   .map((file) => '/' + file.replaceAll('\\', '/').replace(/index\.html$/, ''))
   .sort();
 
-async function violationIds(page: import('@playwright/test').Page): Promise<string[]> {
+async function violationIds(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).analyze();
   return violations.map((v) => v.id);
 }

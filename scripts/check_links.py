@@ -27,11 +27,8 @@ def exists(dist: Path, page: Path, link: str) -> bool:
     if url.scheme or url.netloc or not url.path:
         return True
     path = unquote(url.path)
-    base = dist if path.startswith("/") else page.parent
-    target = (base / path.lstrip("/")).resolve()
-    if not target.is_relative_to(dist):
-        return False
-    return target.is_file() or (target / "index.html").is_file()
+    target = ((dist if path.startswith("/") else page.parent) / path.lstrip("/")).resolve()
+    return target.is_relative_to(dist) and (target.is_file() or (target / "index.html").is_file())
 
 
 def main(argv: list[str]) -> int:
