@@ -1,5 +1,27 @@
 import { expect, test } from '@playwright/test';
 
+// Requests that leave the preview origin; data: URLs never hit the network.
+function outsideOrigin(urls: string[], origin: string): string[] {
+  return urls.filter((u) => !u.startsWith(origin) && !u.startsWith('data:'));
+}
+
+test('origin filter: another port or a lookalike host is outside the preview origin', () => {
+  const origin = 'http://127.0.0.1:4321';
+  const urls = [
+    'http://127.0.0.1:4321/',
+    'http://127.0.0.1:4321/_astro/index.css',
+    'data:image/png;base64,AAAA',
+    'http://127.0.0.1:43210/',
+    'http://127.0.0.1:4321.evil.example/',
+    'https://127.0.0.1:4321/',
+  ];
+  expect(outsideOrigin(urls, origin)).toEqual([
+    'http://127.0.0.1:43210/',
+    'http://127.0.0.1:4321.evil.example/',
+    'https://127.0.0.1:4321/',
+  ]);
+});
+
 test('home page: one h1, lang attribute, placeholder headline', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveCount(1);
@@ -23,6 +45,5 @@ test('home page: every request goes to the preview origin', async ({ page, baseU
   await page.goto('/');
   await expect(page.locator('h1')).toHaveCount(1);
   expect(urls.length).toBeGreaterThan(0);
-  const outside = urls.filter((u) => !u.startsWith(origin) && !u.startsWith('data:'));
-  expect(outside).toEqual([]);
+  expect(outsideOrigin(urls, origin)).toEqual([]);
 });
