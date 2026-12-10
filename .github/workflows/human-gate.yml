@@ -1,17 +1,19 @@
 name: human-gate
 on:
-  pull_request:
+  # D1014: the base branch's workflow runs, so a PR cannot weaken its own gate.
+  pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened, labeled, unlabeled]  # labels re-run it
 permissions:
   contents: read
 jobs:
   human-gate:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request_target'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       BASE_REF: ${{ github.base_ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,6 +23,9 @@ jobs:
         with:
           version: "0.11.28"
           enable-cache: false
+      # PR code is never checked out or run: its head is fetched as git objects for the diff only.
+      - name: Fetch the PR head
+        run: git fetch --no-tags origin "${HEAD_SHA}"
       # Fail closed: `git show` fails if any of the three is absent from the base.
       - name: Load gate lists and checker from the base branch
         run: |
@@ -36,5 +41,5 @@ jobs:
           cd "${RUNNER_TEMP}"
           uv run --no-config --no-project --isolated --python 3.13 \
             python -I "${RUNNER_TEMP}/human_gate.py" --repo-path "${GITHUB_WORKSPACE}" \
-            --base "origin/${BASE_REF}" --head HEAD --gate-file "${RUNNER_TEMP}/gate-paths.txt" \
+            --base "origin/${BASE_REF}" --head "${HEAD_SHA}" --gate-file "${RUNNER_TEMP}/gate-paths.txt" \
             --label-file "${RUNNER_TEMP}/gate-labels.txt" --labels-json "${LABELS_JSON}"

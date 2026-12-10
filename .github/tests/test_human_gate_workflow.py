@@ -41,7 +41,8 @@ def test_checker_and_lists_come_from_the_base():
     for name in ("human_gate.py", "gate-paths.txt", "gate-labels.txt"):
         assert f'git show "${{base}}:.github/{name}" > "${{RUNNER_TEMP}}/{name}"' in RUNS
     assert 'python -I "${RUNNER_TEMP}/human_gate.py"' in RUNS
-    assert '--head "${HEAD_SHA}"' in RUNS
+    assert 'git fetch --no-tags origin "${HEAD_SHA}"' in RUNS
+    assert '--head "${HEAD_SHA}" --gate-file' in RUNS
 
 
 def test_fails_closed():
