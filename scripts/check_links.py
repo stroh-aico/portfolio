@@ -1,9 +1,7 @@
 """Internal link check: python scripts/check_links.py [dist].
 
-Every internal href/src in the built HTML must name a file in dist, and a #fragment must name
-an id (or <a name>) in its target page. Links with a scheme (http, https, mailto, tel, data,
-javascript) or a host (//example.com) are skipped; the daily live check covers external ones.
-Exits 1 and names each dead link.
+Each internal href/src must name a file in dist, and a #fragment an id (or <a name>) in its
+target page. Links with a scheme or a host are skipped (the daily live check covers them).
 """
 
 import sys
@@ -15,8 +13,7 @@ from urllib.parse import unquote, urlsplit
 class Page(HTMLParser):
     def __init__(self, text: str) -> None:
         super().__init__()
-        self.links: list[str] = []
-        self.ids: set[str] = set()
+        self.links, self.ids = [], set()
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
