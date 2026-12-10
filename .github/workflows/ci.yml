@@ -79,10 +79,9 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
           echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum -c -
           tar -xzf "${tarball}" gitleaks
-      # Scanner policy comes only from the gated root .gitleaks.toml: delete every other checkout
-      # .semgrepignore, .gitleaks.toml and .gitleaksignore (any depth, any case, .git never
-      # entered), naming each path but never printing its contents. A real directory with one of
-      # those names holds scan targets: fail, keep it.
+      # Policy comes only from the root .gitleaks.toml: delete every other .semgrepignore,
+      # .gitleaks.toml or .gitleaksignore (any depth or case, .git skipped), naming each path,
+      # never its contents. A real directory by one of those names holds scan targets: fail.
       - name: Neutralize checkout scanner configs
         run: |
           set -o pipefail
@@ -96,8 +95,7 @@ jobs:
               printf 'ignored checkout scanner config: %q\n' "$path"
               rm -f -- "$path"
             done
-      # Each scan names its range, so every commit in it is scanned, including a secret added
-      # and then removed.
+      # Each scan names its range: every commit is scanned, even a secret added then removed.
       - name: Scan the PR's commits
         if: github.event_name == 'pull_request'
         env:
