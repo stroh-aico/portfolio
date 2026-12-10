@@ -1,0 +1,61 @@
+# Camden merges a PR touching any of these: every harness-config risk-tiers.yml global T3 path (root ones
+# also as `**/...`) plus the deploy surface (D172). Case-insensitive 3.13 full_match; `**` = 0+ dirs.
+# Instructions and agent control entry points
+**/AGENTS.md
+**/CLAUDE.md
+agents/**
+**/agents/**
+skills/**
+**/skills/**
+**/.claude/**
+**/.codex/**
+**/.gemini/**
+**/.mcp.json
+**/.aico/**
+**/.aico
+# Policy, CI, ownership and hooks
+policy/**
+**/policy/**
+.github/**
+**/.github/**
+CODEOWNERS
+**/CODEOWNERS
+**/.githooks/**
+**/.husky/**
+**/.pre-commit-config.yaml
+release-policy.yml
+**/release-policy.yml
+tests/acceptance/**
+**/tests/acceptance/**
+**/graders/**
+**/evals/**
+**/*.pem
+**/.env*
+**/secrets/**
+firmware/**/ota/**
+**/firmware/**/ota/**
+# Portfolio deploy surface (D172): Pages config, headers, redirects, Lighthouse, gitleaks files
+wrangler.toml
+**/wrangler.toml
+wrangler.json
+**/wrangler.json
+wrangler.jsonc
+**/wrangler.jsonc
+**/_headers
+**/_redirects
+lighthouserc.json
+**/lighthouserc.json
+**/.gitleaks*
+# Windows 8.3 short names (ENGINE~1) resolve to a long name this list cannot see
+**/*~[0-9]*
+**/*~[0-9]*/**
+# Names a Windows checkout rewrites or refuses: a segment ending in a dot or a space, an NTFS
+# stream (any ':') and a backslash
+**/*[.]
+**/*[.]/**
+**/*[ ]
+**/*[ ]/**
+**/*:*
+**/*:*/**
+**/*[\]*
+**/*[\]*/**

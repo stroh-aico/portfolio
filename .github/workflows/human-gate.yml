@@ -1,0 +1,42 @@
+name: human-gate
+on:
+  pull_request_target:  # D1014: main's workflow runs, so a PR cannot weaken its own gate
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]  # labels re-run it
+permissions:
+  contents: read
+jobs:
+  human-gate:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_REF: ${{ github.base_ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.11.28"
+          enable-cache: false
+      - name: Fetch the PR head as git objects for the diff only (never checked out or run)
+        run: git fetch --no-tags origin "${HEAD_SHA}"
+      - name: Load gate lists and checker from the base branch (git show fails closed if one is absent)
+        run: |
+          base="origin/${BASE_REF}"
+          git show "${base}:.github/human_gate.py" > "${RUNNER_TEMP}/human_gate.py"
+          git show "${base}:.github/gate-paths.txt" > "${RUNNER_TEMP}/gate-paths.txt"
+          git show "${base}:.github/gate-labels.txt" > "${RUNNER_TEMP}/gate-labels.txt"
+      - name: Require Camden for T3 changes
+        env:
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          UV_NO_CONFIG: "1"
+        run: |
+          cd "${RUNNER_TEMP}"
+          uv run --no-config --no-project --isolated --python 3.13 \
+            python -I "${RUNNER_TEMP}/human_gate.py" --repo-path "${GITHUB_WORKSPACE}" \
+            --base "origin/${BASE_REF}" --head "${HEAD_SHA}" --gate-file "${RUNNER_TEMP}/gate-paths.txt" \
+            --label-file "${RUNNER_TEMP}/gate-labels.txt" --labels-json "${LABELS_JSON}"
