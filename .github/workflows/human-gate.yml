@@ -10,6 +10,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      BASE_REF: ${{ github.base_ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,8 +23,6 @@ jobs:
           enable-cache: false
       # Fail closed: `git show` fails if any of the three is absent from the base.
       - name: Load gate lists and checker from the base branch
-        env:
-          BASE_REF: ${{ github.base_ref }}
         run: |
           base="origin/${BASE_REF}"
           git show "${base}:.github/human_gate.py" > "${RUNNER_TEMP}/human_gate.py"
@@ -30,7 +30,6 @@ jobs:
           git show "${base}:.github/gate-labels.txt" > "${RUNNER_TEMP}/gate-labels.txt"
       - name: Require Camden for T3 changes
         env:
-          BASE_REF: ${{ github.base_ref }}
           LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           UV_NO_CONFIG: "1"
         run: |
