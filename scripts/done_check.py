@@ -30,10 +30,12 @@ def main(argv: list[str]) -> int:
         if subprocess.run([npm, *step], cwd=ROOT).returncode != 0:
             print(f"done_check: FAILED at npm {' '.join(step)}", file=sys.stderr)
             return 1
-        if step == ["run", "build"] and not (ROOT / "dist" / "index.html").is_file():
+        if step != ["run", "build"]:
+            continue
+        if not (ROOT / "dist" / "index.html").is_file():
             print("done_check: FAILED, dist/index.html missing after build", file=sys.stderr)
             return 1
-        if step == ["run", "build"] and argv[0] == "checks" and subprocess.run(UNITTEST, cwd=ROOT).returncode != 0:
+        if argv[0] == "checks" and subprocess.run(UNITTEST, cwd=ROOT).returncode != 0:
             print("done_check: FAILED at the workflow policy tests", file=sys.stderr)
             return 1
     print(f"done_check: {argv[0]} OK")
