@@ -1,6 +1,5 @@
-# Gate paths for portfolio: a PR touching any is merged by Camden, never auto-merged. Every
-# global T3 path in harness-config policy/risk-tiers.yml (root-anchored ones also as `**/...`) plus
-# the deploy surface (D172). Case-insensitive Python 3.13 full_match; `**` is zero or more dirs.
+# Camden merges a PR touching any of these: every harness-config risk-tiers.yml global T3 path (root ones
+# also as `**/...`) plus the deploy surface (D172). Case-insensitive 3.13 full_match; `**` = 0+ dirs.
 # Instructions and agent control entry points
 **/AGENTS.md
 **/CLAUDE.md
