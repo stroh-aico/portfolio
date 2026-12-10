@@ -103,8 +103,9 @@ jobs:
           git show "${CONFIG_SHA}:.gitleaks.toml" > "${RUNNER_TEMP}/gitleaks.toml" ||
             printf '[extend]\nuseDefault = true\n' > "${RUNNER_TEMP}/gitleaks.toml"
       # Each scan names its range: every commit is scanned, even a secret added then removed.
-      # `-m` adds merge-commit diffs (a secret added in conflict resolution); `--ignore-gitleaks-allow`
-      # stops a scanned commit suppressing its own finding with an inline comment.
+      # `-m` adds merge-commit diffs (a secret added in conflict resolution); `--text` diffs files a
+      # `.gitattributes` marks binary; `--ignore-gitleaks-allow` stops a commit suppressing its own
+      # finding with an inline comment.
       - name: Scan the PR's commits
         if: github.event_name == 'pull_request'
         env:
@@ -112,7 +113,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 --ignore-gitleaks-allow -v \
-            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="-m ${BASE_SHA}..${HEAD_SHA}" .
+            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="-m --text ${BASE_SHA}..${HEAD_SHA}" .
       # The ref is tested in the shell, so a branch named MAIN or Main never runs main's scan.
       - name: Scan main's history
         if: github.event_name != 'pull_request'
@@ -120,4 +121,4 @@ jobs:
           if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
             echo "::error::main's scan runs only for refs/heads/main"; exit 1; fi
           "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 --ignore-gitleaks-allow -v \
-            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="-m ${GITHUB_SHA}" .
+            --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="-m --text ${GITHUB_SHA}" .
