@@ -102,7 +102,7 @@ jobs:
         run: |
           git show "${CONFIG_SHA}:.gitleaks.toml" > "${RUNNER_TEMP}/gitleaks.toml" ||
             printf '[extend]\nuseDefault = true\n' > "${RUNNER_TEMP}/gitleaks.toml"
-      # Each scan names its range: every commit is scanned, even a secret added then removed.
+      # Each scan names its range, so every commit is scanned, even a secret added then removed.
       # `-m` adds merge-commit diffs (conflict-resolution secrets); `--text` diffs files a `.gitattributes`
       # marks binary; `--ignore-gitleaks-allow` stops a commit suppressing its own finding inline.
       - name: Scan the PR's commits
