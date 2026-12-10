@@ -1,0 +1,41 @@
+name: human-gate
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]  # labels re-run it
+permissions:
+  contents: read
+jobs:
+  human-gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.11.28"
+          enable-cache: false
+      # Fail closed: `git show` fails if any of the three is absent from the base.
+      - name: Load gate lists and checker from the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          base="origin/${BASE_REF}"
+          git show "${base}:.github/human_gate.py" > "${RUNNER_TEMP}/human_gate.py"
+          git show "${base}:.github/gate-paths.txt" > "${RUNNER_TEMP}/gate-paths.txt"
+          git show "${base}:.github/gate-labels.txt" > "${RUNNER_TEMP}/gate-labels.txt"
+      - name: Require Camden for T3 changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          UV_NO_CONFIG: "1"
+        run: |
+          cd "${RUNNER_TEMP}"
+          uv run --no-config --no-project --isolated --python 3.13 \
+            python -I "${RUNNER_TEMP}/human_gate.py" --repo-path "${GITHUB_WORKSPACE}" \
+            --base "origin/${BASE_REF}" --head HEAD --gate-file "${RUNNER_TEMP}/gate-paths.txt" \
+            --label-file "${RUNNER_TEMP}/gate-labels.txt" --labels-json "${LABELS_JSON}"

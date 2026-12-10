@@ -1,0 +1,6 @@
+# T3 labels (harness-config policy/risk-tiers.yml `labels`): a PR carrying any of these is
+# merged by Camden, never auto-merged, whatever paths it touches.
+aico:data-deletion
+aico:store-production
+aico:permission-change
+aico:spend-over-cap

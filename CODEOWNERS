@@ -1,0 +1,7 @@
+# Camden owns everything that bounds agent behavior or judges its work.
+# Gate-path PRs are human-merged (see .github/gate-paths.txt and the human-gate workflow).
+/.github/        @cstroh01
+/CODEOWNERS      @cstroh01
+/AGENTS.md       @cstroh01
+/CLAUDE.md       @cstroh01
+/.gitleaks.toml  @cstroh01

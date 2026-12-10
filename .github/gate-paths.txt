@@ -1,0 +1,56 @@
+# Gate paths for portfolio: a PR touching any of these is merged by Camden, never auto-merged.
+# Includes every global T3 path in harness-config policy/risk-tiers.yml plus the site's deploy
+# surface (D172). T3 labels are in gate-labels.txt. Matching is case-insensitive. Python 3.13
+# full_match globs; `**` matches zero or more directories.
+
+# Instructions and agent control entry points
+**/AGENTS.md
+**/CLAUDE.md
+agents/**
+skills/**
+**/.claude/**
+**/.codex/**
+**/.gemini/**
+**/.mcp.json
+**/.aico/**
+**/.aico
+
+# Policy, CI, ownership and hooks
+policy/**
+.github/**
+CODEOWNERS
+**/.githooks/**
+**/.husky/**
+**/.pre-commit-config.yaml
+release-policy.yml
+
+tests/acceptance/**
+**/graders/**
+**/evals/**
+**/*.pem
+**/.env*
+**/secrets/**
+firmware/**/ota/**
+# Portfolio deploy surface (D172): Cloudflare Pages config, response headers, redirects, the
+# Lighthouse thresholds and every gitleaks control file
+wrangler.toml
+wrangler.json
+wrangler.jsonc
+**/_headers
+**/_redirects
+lighthouserc.json
+**/.gitleaks*
+# Windows 8.3 short names (ENGINE~1) resolve to a long name this list cannot see
+**/*~[0-9]*
+**/*~[0-9]*/**
+
+# Names a Windows checkout rewrites or refuses: a segment ending in a dot or a space, an NTFS
+# stream (any ':') and a backslash
+**/*[.]
+**/*[.]/**
+**/*[ ]
+**/*[ ]/**
+**/*:*
+**/*:*/**
+**/*[\]*
+**/*[\]*/**
