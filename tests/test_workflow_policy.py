@@ -32,7 +32,7 @@ class LinkChecker(unittest.TestCase):
     def test_clean_site_passes(self):
         result = run_links(
             {
-                "index.html": '<a href="/about/">a</a><a href="about/#top">b</a><a href="#x">c</a>',
+                "index.html": '<a href="/about/">a</a><a href="about/#top">b</a><a href="#x">c</a><p id="x">y</p>',
                 "about/index.html": '<a href="/">home</a>',
             }
         )
