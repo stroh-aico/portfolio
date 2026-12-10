@@ -113,7 +113,7 @@ jobs:
         run: |
           "${RUNNER_TEMP}/gitleaks" git --redact --no-banner --exit-code 1 --ignore-gitleaks-allow -v \
             --config "${RUNNER_TEMP}/gitleaks.toml" --log-opts="-m ${BASE_SHA}..${HEAD_SHA}" .
-      # The ref is tested in the shell: a branch MAIN or Main never runs main's scan.
+      # The ref is tested in the shell, so a branch named MAIN or Main never runs main's scan.
       - name: Scan main's history
         if: github.event_name != 'pull_request'
         run: |
