@@ -8,8 +8,7 @@ const fixture = readFileSync('tests/fixtures/bad-image-no-alt.html', 'utf8');
 // URL path of a built HTML file: index.html is its folder, other files keep their name.
 function routeOf(file: string): string {
   const normalized = file.replaceAll('\\', '/').replace(/(^|\/)index\.html$/, '$1');
-  const segments = normalized.split('/');
-  return '/' + segments.map((segment) => encodeURIComponent(segment)).join('/');
+  return '/' + normalized.split('/').map(encodeURIComponent).join('/');
 }
 
 const pages = (readdirSync('dist', { recursive: true, encoding: 'utf8' }) as string[])
