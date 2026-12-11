@@ -21,7 +21,7 @@ class Page(HTMLParser):
         for key, value in attrs:
             if tag == "base" and key == "href":
                 if self.base_href is None:
-                    self.base_href = value if value is not None else ""
+                    self.base_href = value or ""
             elif key in ("href", "src") and value:
                 self.links.append(value)
             elif value and (key == "id" or (key == "name" and tag == "a")):
@@ -30,7 +30,7 @@ class Page(HTMLParser):
 
 def base_url(dist: Path, path: Path, page: Page) -> str:
     document_url = "/" + quote(path.relative_to(dist).as_posix())
-    return urljoin(document_url, page.base_href) if page.base_href is not None else document_url
+    return urljoin(document_url, page.base_href or "")
 
 
 def is_dead(dist: Path, pages: dict[Path, Page], base: str, link: str) -> bool:
@@ -57,9 +57,7 @@ def main(argv: list[str]) -> int:
     dead = []
     for path, page in pages.items():
         base = base_url(dist, path, page)
-        for link in page.links:
-            if is_dead(dist, pages, base, link):
-                dead.append((path, link))
+        dead.extend((path, link) for link in page.links if is_dead(dist, pages, base, link))
     for path, link in dead:
         print(f"dead link {link} in {path.relative_to(dist).as_posix()}")
     print(f"check_links: {len(pages)} page(s), {len(dead)} dead link(s)")
