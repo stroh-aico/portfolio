@@ -49,10 +49,8 @@ def load(root):
         reported = data.get("self_reported") == "true"
         evidence = records(data["evidence"], "number")
         cited = " ".join(row["number"] for row in evidence if row.get("source"))
-        missing = set(NUMBERS.findall(data["result"].lower())) - set(
-            NUMBERS.findall(cited.lower())
-        )
-        if missing and not reported:
+        numbers = set(NUMBERS.findall(data["result"].lower()))
+        if not reported and numbers.difference(NUMBERS.findall(cited.lower())):
             raise ValueError(
                 f"{slug}: Result numbers need named evidence or self-reported marking"
             )
@@ -63,22 +61,12 @@ def load(root):
             if not item.get("alt"):
                 raise ValueError(f"{slug}: media needs alt text")
             file = item["file"]
-            assets = [file, item.get("poster", "")] if file.endswith(".mp4") else [file]
-            if any(
-                not ASSET.fullmatch(asset) or not (images / asset).is_file()
-                for asset in assets
-            ):
+            paths = [file, item.get("poster", "")] if file.endswith(".mp4") else [file]
+            if not all(ASSET.fullmatch(p) and (images / p).is_file() for p in paths):
                 raise ValueError(f"{slug}: missing or invalid media asset or poster")
+        entry = dict(data, id=slug, order=order.index(slug), approved=True)
         entries.append(
-            data
-            | {
-                "id": slug,
-                "order": order.index(slug),
-                "approved": True,
-                "evidence": evidence,
-                "media": media,
-                "self_reported": reported,
-            }
+            dict(entry, media=media, evidence=evidence, self_reported=reported)
         )
     return entries
 
