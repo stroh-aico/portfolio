@@ -80,9 +80,8 @@ def check_pages(dist, entries):
             raise ValueError(f"{slug}: rendered text differs from approved-content.md")
         label = r"<small(?: data-astro-cid-[a-z0-9]+)?>self-reported</small>"
         if entry["self_reported"] and not re.search(label, rendered):
-            raise ValueError(
-                f"{slug}: rendered Result needs the visible self-reported label"
-            )
+            message = "rendered Result needs the visible self-reported label"
+            raise ValueError(f"{slug}: {message}")
 
 
 if __name__ == "__main__":

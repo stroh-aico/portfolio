@@ -35,16 +35,14 @@ def main(argv: list[str]) -> int:
         if step != ["run", "build"]:
             continue
         if not (ROOT / "dist" / "index.html").is_file():
-            print(
-                "done_check: FAILED, dist/index.html missing after build",
-                file=sys.stderr,
-            )
+            message = "done_check: FAILED, dist/index.html missing after build"
+            print(message, file=sys.stderr)
             return 1
         pattern = {"projects": "test_check_content.py", "checks": "test_*.py"}.get(mode)
         if pattern and subprocess.run([*UNITTEST, pattern], cwd=ROOT).returncode:
             print("done_check: FAILED at the workflow policy tests", file=sys.stderr)
             return 1
-    print(f"done_check: {argv[0]} OK")
+    print(f"done_check: {mode} OK")
     return 0
 
 
