@@ -39,7 +39,7 @@ test('contrast: the helper matches the WCAG reference ratios', () => {
 async function colours(page: Page) {
   return page.evaluate(() => {
     const body = getComputedStyle(document.body);
-    const link = getComputedStyle(document.querySelector('main a, a')!);
+    const link = getComputedStyle(document.querySelector('a')!);
     const muted = getComputedStyle(document.documentElement).getPropertyValue('--color-muted').trim();
     return { bg: getComputedStyle(document.documentElement).backgroundColor, text: body.color, link: link.color, muted };
   });
