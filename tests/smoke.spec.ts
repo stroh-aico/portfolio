@@ -1,4 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+
+const routes = readdirSync('dist', { recursive: true, encoding: 'utf8' })
+  .filter((file) => file.endsWith('.html'))
+  .map((file) => '/' + file.replaceAll('\\', '/').replace(/(^|\/)index\.html$/, '$1')
+    .split('/').map(encodeURIComponent).join('/'))
+  .sort();
+
+const mailto = ['mailto:camdenstroh12@gmail.com', 'mailto:cstroh01@villanova.edu'];
 
 // Requests (data: URLs aside) whose parsed origin is not the preview origin; unparseable ones count.
 function outsideOrigin(urls: string[], origin: string): string[] {
@@ -30,20 +39,32 @@ test('home page: one h1, lang attribute, placeholder headline', async ({ page })
   expect(lang).toBeTruthy();
 });
 
-test('home page: no form, no cookies, no mailto or tel links', async ({ page, context }) => {
-  await page.goto('/');
-  await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('form')).toHaveCount(0);
-  expect(await context.cookies()).toHaveLength(0);
-  await expect(page.locator('a[href^="mailto:"], a[href^="tel:"]')).toHaveCount(0);
+test('smoke: the build has pages to check', () => {
+  expect(routes).toContain('/');
 });
 
-test('home page: every request goes to the preview origin', async ({ page, baseURL }) => {
-  const origin = new URL(baseURL!).origin;
-  const urls: string[] = [];
-  page.on('request', (req) => urls.push(req.url()));
-  await page.goto('/');
-  await expect(page.locator('h1')).toHaveCount(1);
-  expect(urls.length).toBeGreaterThan(0);
-  expect(outsideOrigin(urls, origin)).toEqual([]);
-});
+for (const route of routes) {
+  test(`${route} has the approved footer links and no form, cookies, or phone links`, async ({ page, context }) => {
+    expect((await page.goto(route))?.ok()).toBe(true);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.locator('form, a[href^="tel:" i]')).toHaveCount(0);
+    expect(await context.cookies()).toHaveLength(0);
+    const links = await page.locator('a[href^="mailto:" i]').evaluateAll(
+      (anchors) => anchors.map((anchor) => anchor.getAttribute('href')).sort(),
+    );
+    expect(links).toEqual(mailto);
+    for (const href of ['/resume.pdf', ...mailto, 'https://www.linkedin.com/in/camdenstroh', 'https://github.com/cstroh01']) {
+      await expect(page.locator(`footer a[href="${href}"]`)).toBeVisible();
+    }
+  });
+
+  test(`${route} only makes requests to the preview origin`, async ({ page, baseURL }) => {
+    const origin = new URL(baseURL!).origin;
+    const urls: string[] = [];
+    page.on('request', (req) => urls.push(req.url()));
+    expect((await page.goto(route))?.ok()).toBe(true);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    expect(urls.length).toBeGreaterThan(0);
+    expect(outsideOrigin(urls, origin)).toEqual([]);
+  });
+}
