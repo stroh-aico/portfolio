@@ -37,11 +37,16 @@ class PrivacyScanTests(unittest.TestCase):
 
     def test_rejects_jpeg_with_gps_exif(self):
         self.assert_rejected(
-            self.public, "gps.jpg", (FIXTURES / "gps.jpg").read_bytes(), "image metadata"
+            self.public,
+            "gps.jpg",
+            (FIXTURES / "gps.jpg").read_bytes(),
+            "image metadata",
         )
 
     def test_rejects_unapproved_email(self):
-        self.assert_rejected(self.dist, "page.html", b"<p>other@example.test</p>", "email")
+        self.assert_rejected(
+            self.dist, "page.html", b"<p>other@example.test</p>", "email"
+        )
 
     def test_rejects_phone_pattern(self):
         self.assert_rejected(self.dist, "page.html", b"<p>(202) 555-0123</p>", "phone")
@@ -50,14 +55,18 @@ class PrivacyScanTests(unittest.TestCase):
         self.assert_rejected(self.dist, "page.html", b"<FORM action='/'>", "form")
 
     def test_rejects_street_address(self):
-        self.assert_rejected(self.dist, "page.html", b"<p>42 Example Avenue</p>", "address")
+        self.assert_rejected(
+            self.dist, "page.html", b"<p>42 Example Avenue</p>", "address"
+        )
 
     def test_rejects_unapproved_email_in_mailto_query(self):
         html = b'<a href="mailto:cstroh01@villanova.edu?bcc=other%40example.test">Email</a>'
         self.assert_rejected(self.dist, "page.html", html, "email")
 
     def test_allows_approved_mailto_with_query(self):
-        html = b'<a href="mailto:camdenstroh12@gmail.com?subject=Hello%20there">Email</a>'
+        html = (
+            b'<a href="mailto:camdenstroh12@gmail.com?subject=Hello%20there">Email</a>'
+        )
         result = self.scan(self.dist, "page.html", html)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -66,7 +75,9 @@ class PrivacyScanTests(unittest.TestCase):
         self.assert_rejected(self.public, "picture.svg", svg, "image metadata")
 
     def test_allows_svg_with_accessible_title(self):
-        result = self.scan(self.public, "picture.svg", b"<svg><title>Logo</title></svg>")
+        result = self.scan(
+            self.public, "picture.svg", b"<svg><title>Logo</title></svg>"
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_rejects_phone_in_pdf(self):

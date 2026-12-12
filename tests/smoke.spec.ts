@@ -66,5 +66,9 @@ for (const route of routes) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     expect(urls.length).toBeGreaterThan(0);
     expect(outsideOrigin(urls, origin)).toEqual([]);
+    const scripts = await page.locator('script[src]').evaluateAll(
+      (elements) => elements.map((element) => (element as HTMLScriptElement).src),
+    );
+    expect(outsideOrigin(scripts, origin)).toEqual([]);
   });
 }

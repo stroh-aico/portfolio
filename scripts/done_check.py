@@ -14,13 +14,14 @@ MODES = {
     "scaffold": [["ci"], ["run", "build"], ["run", "check"]],
     "projects": [["run", "build"]],
     "checks": [["ci"], ["run", "build"], ["run", "check:all"]],
+    "privacy": [["run", "build"]],
 }
 UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 1 or argv[0] not in MODES:
-        print("usage: done_check.py scaffold|checks|projects", file=sys.stderr)
+        print("usage: done_check.py scaffold|checks|projects|privacy", file=sys.stderr)
         return 2
     npm = shutil.which("npm")
     if npm is None:
@@ -41,6 +42,10 @@ def main(argv: list[str]) -> int:
         pattern = {"projects": "test_check_content.py", "checks": "test_*.py"}.get(mode)
         if pattern and subprocess.run([*UNITTEST, pattern], cwd=ROOT).returncode:
             print("done_check: FAILED at the workflow policy tests", file=sys.stderr)
+            return 1
+    if mode == "privacy":
+        scan = [sys.executable, "scripts/privacy_scan.py", "dist", "public"]
+        if subprocess.run(scan, cwd=ROOT).returncode:
             return 1
     print(f"done_check: {mode} OK")
     return 0
