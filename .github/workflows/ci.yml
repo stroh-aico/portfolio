@@ -53,6 +53,11 @@ jobs:
       - name: Install Chromium for the Playwright smoke
         if: steps.node.outputs.check == 'true'
         run: npx playwright install --with-deps chromium
+      - name: Install pdftotext for the privacy scan
+        if: steps.node.outputs.check == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
       - name: Playwright smoke
         if: steps.node.outputs.check == 'true'
         run: npm run check

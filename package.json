@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "playwright test",
+    "check": "python scripts/privacy_scan.py dist public && playwright test",
     "check:smoke": "playwright test tests/smoke.spec.ts",
     "check:a11y": "playwright test tests/a11y.spec.ts",
     "check:links": "python scripts/check_links.py",
