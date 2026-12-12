@@ -79,14 +79,15 @@ def main(roots):
     failed = False
     for root in roots:
         for path in sorted(root.rglob("*")):
-            if path.is_file():
-                try:
-                    for reason in violations(path):
-                        print(f"{path}: {reason}", file=sys.stderr)
-                        failed = True
-                except (OSError, UnicodeError):
-                    print(f"{path}: cannot read file", file=sys.stderr)
-                    failed = True
+            if not path.is_file():
+                continue
+            try:
+                reasons = list(violations(path))
+            except (OSError, UnicodeError):
+                reasons = ["cannot read file"]
+            for reason in reasons:
+                print(f"{path}: {reason}", file=sys.stderr)
+                failed = True
     return int(failed)
 
 
