@@ -1,8 +1,19 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+
+const approved = await getCollection('projects', ({ data }) => data.approved);
+const projects = approved.filter(({ id }) => id !== 'quant-ml-bot').sort((a, b) => a.data.order - b.data.order);
+const software = approved.find(({ id }) => id === 'quant-ml-bot')?.data;
 ---
 
 <Base title="Camden Stroh">
   <h1>Camden Stroh, mechanical engineering</h1>
-  <p>Placeholder. Content coming soon.</p>
+  <h2>Engineering projects</h2>
+  <ul>{projects.map(({ id, data }) => <li><a href={`/projects/${id}/`}>{data.title}</a></li>)}</ul>
+  {software && <section>
+    <h2>Software</h2>
+    <h3><a href={software.link}>{software.title}</a></h3>
+    <p>{software.problem}</p><p>{software.role}</p><p>{software.tools}</p><p>{software.result}</p>
+  </section>}
 </Base>
