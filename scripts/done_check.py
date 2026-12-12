@@ -15,13 +15,14 @@ MODES = {
     "projects": [["run", "build"]],
     "checks": [["ci"], ["run", "build"], ["run", "check:all"]],
     "privacy": [["run", "build"]],
+    "design": [["ci"], ["run", "build"], ["run", "check"]],
 }
 UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 1 or argv[0] not in MODES:
-        print("usage: done_check.py scaffold|checks|projects|privacy", file=sys.stderr)
+        print("usage: done_check.py scaffold|checks|projects|privacy|design", file=sys.stderr)
         return 2
     npm = shutil.which("npm")
     if npm is None:
