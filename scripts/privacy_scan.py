@@ -9,8 +9,8 @@ from pathlib import Path
 from urllib.parse import unquote
 
 EMAILS = {"camdenstroh12@gmail.com", "cstroh01@villanova.edu"}
+EMAIL = re.compile(r"[\w.!#$%&'*+/=?^\x60{|}~-]+@[\w-]+(?:\.[\w-]+)+", re.I)
 PATTERNS = {
-    "unapproved email": r"[\w.!#$%&'*+/=?^\x60{|}~-]+@[\w-]+(?:\.[\w-]+)+",
     "phone number": r"(?<!\w)(?:\+?1[ .-]?)?(?:\(\d{3}\)[ .-]?|\d{3}[ .-]?)\d{3}[ .-]?\d{4}(?!\w)",
     "street address": r"\b\d{1,6}\s+(?:[\w.'-]+\s+){1,5}(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|court|ct|way|place|pl|terrace|ter|circle|cir)\b",
     "form": r"<form(?=[\s/>])",
@@ -68,11 +68,10 @@ def violations(path):
             yield "image metadata cannot be checked for this format"
         return
     content = unquote(unescape(content))
+    if any(email.lower() not in EMAILS for email in EMAIL.findall(content)):
+        yield "unapproved email"
     for reason, pattern in PATTERNS.items():
-        matches = re.findall(pattern, content, re.I)
-        if reason == "unapproved email":
-            matches = [email for email in matches if email.lower() not in EMAILS]
-        if matches:
+        if re.search(pattern, content, re.I):
             yield reason
 
 
