@@ -1,3 +1,4 @@
+import http.client
 import importlib.util
 import socket
 import ssl
@@ -23,7 +24,7 @@ def redirect(target):
 
 def fake(routes):
     def fetch(url):
-        answer = routes[url]
+        answer = routes.get(url, (404, None, "Not found"))
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -115,6 +116,41 @@ class LiveCheckTests(unittest.TestCase):
         except ValueError as error:
             self.fail(f"raised {error!r} instead of returning a FAIL line")
         self.assertEqual(len(self.failed(results)), 1)
+
+    def test_redirect_target_must_answer_200(self):
+        for source in (f"http://{APEX}/", f"https://www.{APEX}/"):
+            routes = healthy() | {
+                source: redirect(f"https://{APEX}/?preview=1"),
+                f"https://{APEX}/?preview=1": (404, None, "Not found"),
+            }
+            self.assertEqual(len(self.failed(self.run_checks(routes))), 1, source)
+
+    def test_non_http_redirect_schemes_fail(self):
+        for target in (f"ftp://{APEX}/", f"file://{APEX}/"):
+            routes = healthy() | {f"http://{APEX}/": redirect(target)}
+            self.assertEqual(len(self.failed(self.run_checks(routes))), 1, target)
+
+    def test_explicit_default_https_port_passes(self):
+        routes = healthy() | {f"https://www.{APEX}/": redirect(f"https://{APEX}:443/")}
+        self.assertEqual(self.failed(self.run_checks(routes)), [])
+
+    def test_commented_or_lookalike_title_fails(self):
+        for head in (
+            "<!-- <title>Camden Stroh</title> --><title>Error 1000</title>",
+            "<title>Error 1000</title><title-card>Camden Stroh</title-card>",
+            "<title-card>Camden Stroh</title-card>",
+        ):
+            routes = healthy() | {f"https://{APEX}/": (200, None, head)}
+            self.assertEqual(len(self.failed(self.run_checks(routes))), 1, head)
+
+    def test_protocol_errors_are_failed_lines_not_exceptions(self):
+        for error in (http.client.BadStatusLine("junk"), http.client.IncompleteRead(b"x")):
+            results = None
+            try:
+                results = self.run_checks({url: error for url in healthy()})
+            except http.client.HTTPException as raised:
+                self.fail(f"raised {raised!r} instead of returning FAIL lines")
+            self.assertEqual(len(self.failed(results)), 4)
 
     def test_main_exit_codes(self):
         self.assertEqual(self.live.main([], fake(healthy())), 0)
