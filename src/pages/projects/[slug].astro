@@ -19,9 +19,9 @@ const { project } = Astro.props;
   <h2>Result</h2><p>{project.result}</p>
   {project.self_reported && <small>self-reported</small>}
   <div class="gallery">
-  {project.media.map(({ file, alt, poster }) => poster
-    ? <video src={`/images/${file}`} poster={`/images/${poster}`} aria-label={alt} controls preload="none"></video>
-    : <img src={`/images/${file}`} alt={alt} loading="lazy" />)}
+    {project.media.map(({ file, alt, poster }) => poster
+      ? <video src={`/images/${file}`} poster={`/images/${poster}`} aria-label={alt} controls preload="none"></video>
+      : <img src={`/images/${file}`} alt={alt} loading="lazy" />)}
   </div>
 </Base>
 
@@ -35,9 +35,7 @@ const { project } = Astro.props;
   }
 
   img, video {
-    display: block;
     box-sizing: border-box;
     width: 100%;
-    height: auto;
   }
 </style>
