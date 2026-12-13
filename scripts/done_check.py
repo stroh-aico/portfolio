@@ -4,6 +4,7 @@
 the workflow policy tests and npm run check:all. `projects` builds and runs the project checks.
 """
 
+import json
 import shutil
 import subprocess
 import sys
@@ -16,19 +17,37 @@ MODES = {
     "checks": [["ci"], ["run", "build"], ["run", "check:all"]],
     "privacy": [["run", "build"]],
     "design": [["ci"], ["run", "build"], ["run", "check"]],
+    "deploy": [["run", "build"]],
 }
 UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 
 
+def stale_dependencies() -> str | None:  # offline: node_modules must hold what package-lock.json asks for
+    try:
+        wanted = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+        installed = json.loads((ROOT / "node_modules" / ".package-lock.json").read_text(encoding="utf-8"))["packages"]
+    except (OSError, ValueError, KeyError):
+        return "node_modules is missing or unreadable"
+    for name, package in wanted.items():
+        if not name or package.get("optional"):
+            continue  # the root entry, and platform extras npm skips on this machine
+        if installed.get(name, {}).get("version") != package.get("version"):
+            return f"node_modules is out of date with package-lock.json at {name}"
+
+
 def main(argv: list[str]) -> int:
+    if argv == ["live"]:
+        return subprocess.run([sys.executable, "scripts/live_check.py"], cwd=ROOT).returncode
     if len(argv) != 1 or argv[0] not in MODES:
-        print("usage: done_check.py scaffold|checks|projects|privacy|design", file=sys.stderr)
+        print("usage: done_check.py scaffold|checks|projects|privacy|design|deploy|live", file=sys.stderr)
         return 2
     npm = shutil.which("npm")
     if npm is None:
         print("done_check: npm not found on PATH", file=sys.stderr)
         return 1
     mode = argv[0]
+    if mode == "deploy" and (problem := stale_dependencies()):
+        sys.exit(f"done_check: {problem}; run `npm ci` once while online, then rerun (deploy needs no network)")
     for step in MODES[mode]:
         print(f"done_check: npm {' '.join(step)}", flush=True)
         if subprocess.run([npm, *step], cwd=ROOT).returncode != 0:
@@ -40,7 +59,7 @@ def main(argv: list[str]) -> int:
             message = "done_check: FAILED, dist/index.html missing after build"
             print(message, file=sys.stderr)
             return 1
-        pattern = {"projects": "test_check_content.py", "checks": "test_*.py"}.get(mode)
+        pattern = {"projects": "test_check_content.py", "checks": "test_*.py", "deploy": "test_live_check.py"}.get(mode)
         if pattern and subprocess.run([*UNITTEST, pattern], cwd=ROOT).returncode:
             print("done_check: FAILED at the workflow policy tests", file=sys.stderr)
             return 1
