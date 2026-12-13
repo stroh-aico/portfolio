@@ -2,7 +2,6 @@
 
 `scaffold` runs npm ci, npm run build and npm run check; `checks` runs npm ci, npm run build,
 the workflow policy tests and npm run check:all. `projects` builds and runs the project checks.
-`deploy` builds and runs the offline live_check tests; `live` checks the deployed site.
 """
 
 import shutil
@@ -17,8 +16,9 @@ MODES = {
     "checks": [["ci"], ["run", "build"], ["run", "check:all"]],
     "privacy": [["run", "build"]],
     "design": [["ci"], ["run", "build"], ["run", "check"]],
-    "deploy": [["ci"], ["run", "build"]],
+    "deploy": [["ci", "--offline"], ["run", "build"]],
 }
+PATTERNS = {"projects": "test_check_content.py", "checks": "test_*.py", "deploy": "test_live_check.py"}
 UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 
 
@@ -33,7 +33,11 @@ def main(argv: list[str]) -> int:
         print("done_check: npm not found on PATH", file=sys.stderr)
         return 1
     mode = argv[0]
-    for step in MODES[mode]:
+    steps, marker = MODES[mode], ROOT / "node_modules" / ".package-lock.json"
+    if mode == "deploy" and marker.is_file() and marker.stat().st_mtime >= (ROOT / "package-lock.json").stat().st_mtime:
+        print("done_check: node_modules is current, skipping npm ci (no network needed)")
+        steps = steps[1:]
+    for step in steps:
         print(f"done_check: npm {' '.join(step)}", flush=True)
         if subprocess.run([npm, *step], cwd=ROOT).returncode != 0:
             print(f"done_check: FAILED at npm {' '.join(step)}", file=sys.stderr)
@@ -44,11 +48,7 @@ def main(argv: list[str]) -> int:
             message = "done_check: FAILED, dist/index.html missing after build"
             print(message, file=sys.stderr)
             return 1
-        pattern = {
-            "projects": "test_check_content.py",
-            "checks": "test_*.py",
-            "deploy": "test_live_check.py",
-        }.get(mode)
+        pattern = PATTERNS.get(mode)
         if pattern and subprocess.run([*UNITTEST, pattern], cwd=ROOT).returncode:
             print("done_check: FAILED at the workflow policy tests", file=sys.stderr)
             return 1
