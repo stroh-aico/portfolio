@@ -1,7 +1,4 @@
-"""Read-only live check: `python scripts/live_check.py [base_url]` (default https://camdenstroh.com).
-
-Prints one line per check and exits 0 only if all pass. Standard library only; GET requests only.
-"""
+"""Read-only live check: `python scripts/live_check.py [base_url]`; exit 0 only if all pass."""
 
 import http.client
 import socket
@@ -11,15 +8,13 @@ from urllib.parse import urljoin, urlsplit
 
 DEFAULT_URL = "https://camdenstroh.com"
 TITLE = "Camden Stroh"
-MAX_HOPS = 3
-TIMEOUT = 10
+MAX_HOPS, TIMEOUT = 3, 10
 
 
 def fetch(url):
-    """One GET with no redirect following. Returns (status, location, body); raises OSError."""
+    """One GET, no redirects followed: (status, location, body). Raises OSError."""
     parts = urlsplit(url)
-    secure = parts.scheme == "https"
-    kind = http.client.HTTPSConnection if secure else http.client.HTTPConnection
+    kind = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     conn = kind(parts.hostname, timeout=TIMEOUT)
     try:
         conn.request("GET", parts.path or "/", headers={"User-Agent": "portfolio-live-check"})
@@ -39,7 +34,6 @@ def describe(error, url):
 
 
 def check_redirect(fetcher, start, apex):
-    """The start URL must redirect, within MAX_HOPS and the site's own hosts, to https://apex/."""
     allowed = {apex, f"www.{apex}"}
     url = start
     for _ in range(MAX_HOPS):
@@ -56,7 +50,6 @@ def check_redirect(fetcher, start, apex):
 
 
 def run_checks(base_url, fetcher=fetch):
-    """Returns a list of (ok, line) for the TLS, https apex, http and www checks."""
     apex = urlsplit(base_url).hostname
     home = f"https://{apex}/"
     try:

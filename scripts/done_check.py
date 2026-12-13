@@ -2,8 +2,7 @@
 
 `scaffold` runs npm ci, npm run build and npm run check; `checks` runs npm ci, npm run build,
 the workflow policy tests and npm run check:all. `projects` builds and runs the project checks.
-`deploy` builds and runs the live_check unit tests (no network); `live` runs live_check.py against
-the deployed site and fails until DNS and Pages are set up.
+`deploy` builds and runs the offline live_check tests; `live` checks the deployed site.
 """
 
 import shutil
