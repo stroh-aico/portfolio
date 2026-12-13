@@ -219,11 +219,11 @@ class DeployDoneCheckTests(unittest.TestCase):
         spec.loader.exec_module(done)
         with tempfile.TemporaryDirectory() as empty, mock.patch.object(done, "ROOT", Path(empty)):
             with mock.patch.object(done.shutil, "which", return_value="npm"):
-                with mock.patch.object(done.subprocess, "run") as run, mock.patch("sys.stderr", new=io.StringIO()) as err:
-                    self.assertEqual(done.main(["deploy"]), 1)
+                with mock.patch.object(done.subprocess, "run") as run, self.assertRaises(SystemExit) as raised:
+                    done.main(["deploy"])
         run.assert_not_called()
-        self.assertIn("npm ci", err.getvalue())
-        self.assertIn("online", err.getvalue())
+        self.assertIn("npm ci", str(raised.exception))
+        self.assertIn("online", str(raised.exception))
 
 
 if __name__ == "__main__":
