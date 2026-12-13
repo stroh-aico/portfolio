@@ -18,12 +18,9 @@ TIMEOUT = 10
 def fetch(url):
     """One GET with no redirect following. Returns (status, location, body); raises OSError."""
     parts = urlsplit(url)
-    if parts.scheme == "https":
-        conn = http.client.HTTPSConnection(
-            parts.hostname, timeout=TIMEOUT, context=ssl.create_default_context()
-        )
-    else:
-        conn = http.client.HTTPConnection(parts.hostname, timeout=TIMEOUT)
+    secure = parts.scheme == "https"
+    kind = http.client.HTTPSConnection if secure else http.client.HTTPConnection
+    conn = kind(parts.hostname, timeout=TIMEOUT)
     try:
         conn.request("GET", parts.path or "/", headers={"User-Agent": "portfolio-live-check"})
         response = conn.getresponse()
@@ -62,18 +59,17 @@ def run_checks(base_url, fetcher=fetch):
     """Returns a list of (ok, line) for the TLS, https apex, http and www checks."""
     apex = urlsplit(base_url).hostname
     home = f"https://{apex}/"
-    results = []
     try:
         status, _location, body = fetcher(home)
     except OSError as error:
-        failure = describe(error, home)
-        tls_failed = isinstance(error, ssl.SSLError)
-        results.append((False, failure if tls_failed else "TLS not checked: " + failure))
-        results.append((False, failure))
+        failure = (False, describe(error, home))
+        results = [failure, failure]
     else:
-        results.append((True, f"TLS certificate valid for {apex}"))
-        ok = status == 200 and TITLE in body
-        results.append((ok, f"{home} status {status}, title {'found' if TITLE in body else 'missing'}"))
+        found = TITLE in body
+        results = [
+            (True, f"TLS certificate valid for {apex}"),
+            (status == 200 and found, f"{home} status {status}, title {'found' if found else 'missing'}"),
+        ]
     for start in (f"http://{apex}/", f"https://www.{apex}/"):
         try:
             results.append(check_redirect(fetcher, start, apex))

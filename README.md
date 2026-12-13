@@ -2,12 +2,7 @@
 Camden Stroh portfolio site, built by AICO
 
 ## Deploy
-Hosted on Cloudflare Pages (D166), deployed through Cloudflare's GitHub app: no key, token or secret
-is stored in this repo or CI (D171). Pages settings:
-- Production branch: `main`
-- Build command: `npm run build`
-- Output directory: `dist`
-- Node version: 24 (matches `.nvmrc`)
-- Custom domain `camdenstroh.com`; `http://` and `www` redirect to `https://camdenstroh.com/`, set in Cloudflare.
-
-Check the live site (read-only, standard library): `python scripts/live_check.py [base_url]`.
+Cloudflare Pages (D166) via Cloudflare's GitHub app; no key or secret is stored here (D171).
+- Production branch `main`, build command `npm run build`, output directory `dist`, Node 24 (`.nvmrc`)
+- Domain `camdenstroh.com`; `http://` and `www` redirect to it in Cloudflare.
+- Live check (read-only): `python scripts/live_check.py [base_url]`
