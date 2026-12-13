@@ -14,10 +14,19 @@ MAX_BODY = 1_000_000  # a response over this, or one that does not arrive whole,
 ERRORS = (OSError, ValueError, http.client.HTTPException)
 
 
+class CompleteResponse(http.client.HTTPResponse):
+    def _read_and_discard_trailer(self):
+        # HTTPResponse accepts EOF here. Chunked framing requires the closing CRLF.
+        lines = http.client._read_headers(self.fp)
+        if lines[-1] != b"\r\n":
+            raise http.client.IncompleteRead(b"")
+
+
 def fetch(url):
     parts = urlsplit(url)
     connect = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     conn = connect(parts.hostname, timeout=TIMEOUT)
+    conn.response_class = CompleteResponse
     try:
         path = parts._replace(scheme="", netloc="", fragment="").geturl() or "/"
         conn.request("GET", path, headers={"User-Agent": "portfolio-live-check"})
@@ -37,22 +46,31 @@ class Title(HTMLParser):
     def __init__(self):
         super().__init__()
         self.text, self.open_tags, self.reading = None, [], False
+        self.before_head = True
+        self.document_head = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == "head":
+            self.document_head = self.before_head
+        if tag != "html":
+            self.before_head = False
         if tag in ("meta", "link", "base"):  # void elements never open a scope
             return
         in_head = [name for name in self.open_tags if name != "html"] == ["head"]
-        if tag == "title" and in_head and self.text is None:
+        if tag == "title" and self.document_head and in_head and self.text is None:
             self.text, self.reading = "", True
         self.open_tags.append(tag)
 
     def handle_endtag(self, tag):
+        self.before_head = False
         self.reading = self.reading and tag != "title"
         if tag in self.open_tags:
             while self.open_tags.pop() != tag:
                 pass
 
     def handle_data(self, data):
+        if data.strip():
+            self.before_head = False
         if self.reading:
             self.text += data
 

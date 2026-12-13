@@ -206,6 +206,7 @@ class LiveCheckTests(unittest.TestCase):
 
         def conn_for(scheme):
             class Conn:
+                response_class = http.client.HTTPResponse
                 def __init__(self, host, **_):
                     self.raw = responses[(scheme, host)]
 
@@ -213,7 +214,7 @@ class LiveCheckTests(unittest.TestCase):
                     pass
 
                 def getresponse(self):
-                    response = http.client.HTTPResponse(Sock(self.raw))
+                    response = self.response_class(Sock(self.raw))
                     response.begin()
                     return response
 

@@ -25,13 +25,22 @@ UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 def stale_dependencies() -> str | None:  # offline: node_modules must hold what package-lock.json asks for
     try:
         wanted = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
-        installed = json.loads((ROOT / "node_modules" / ".package-lock.json").read_text(encoding="utf-8"))["packages"]
     except (OSError, ValueError, KeyError):
         return "node_modules is missing or unreadable"
     for name, package in wanted.items():
-        if not name or package.get("optional"):
-            continue  # the root entry, and platform extras npm skips on this machine
-        if installed.get(name, {}).get("version") != package.get("version"):
+        if not name:
+            continue
+        directory = ROOT / name
+        try:
+            installed = json.loads((directory / "package.json").read_text(encoding="utf-8"))
+            version = installed["version"]
+        except FileNotFoundError:
+            if package.get("optional") and not directory.exists():
+                continue
+            return f"node_modules is missing package metadata at {name}"
+        except (OSError, ValueError, KeyError, TypeError):
+            return f"node_modules has unreadable package metadata at {name}"
+        if version != package["version"]:
             return f"node_modules is out of date with package-lock.json at {name}"
 
 
