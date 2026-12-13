@@ -1,6 +1,7 @@
 """Read-only live check: `python scripts/live_check.py [base_url]`; exit 0 only if all pass."""
 
 import http.client
+import re
 import socket
 import ssl
 import sys
@@ -41,7 +42,7 @@ def check_redirect(fetcher, start, apex):
             return False, f"{start} answered {status}, expected a redirect to https://{apex}/"
         url = urljoin(url, location)
         parts = urlsplit(url)
-        if parts.hostname not in allowed:
+        if parts.hostname not in allowed or parts.port:
             return False, f"{start} redirects off the site to {url}"
         if (parts.scheme, parts.hostname, parts.path or "/") == ("https", apex, "/"):
             return True, f"{start} redirects to https://{apex}/"
@@ -57,7 +58,7 @@ def run_checks(base_url, fetcher=fetch):
         failure = (False, describe(error, home))
         results = [failure, failure]
     else:
-        found = TITLE in body
+        found = re.search(rf"<title[^>]*>[^<]*{TITLE}", body, re.I) is not None
         results = [
             (True, f"TLS certificate valid for {apex}"),
             (status == 200 and found, f"{home} status {status}, title {'found' if found else 'missing'}"),
@@ -65,7 +66,7 @@ def run_checks(base_url, fetcher=fetch):
     for start in (f"http://{apex}/", f"https://www.{apex}/"):
         try:
             results.append(check_redirect(fetcher, start, apex))
-        except OSError as error:
+        except (OSError, ValueError) as error:
             results.append((False, describe(error, start)))
     return results
 
