@@ -35,8 +35,11 @@ body {
   background-repeat: no-repeat;
 }
 
-main {
+main, body > footer {
   margin-inline: var(--gutter);
+}
+
+main {
   padding-block: var(--space-xl) var(--space-lg);
 }
 
@@ -114,7 +117,6 @@ img, video {
 }
 
 body > footer {
-  margin-inline: var(--gutter);
   padding-block: var(--space-md) var(--space-xl);
   border-top: 1px solid var(--color-border);
   color: var(--color-muted);
