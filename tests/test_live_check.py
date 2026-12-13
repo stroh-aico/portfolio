@@ -187,6 +187,13 @@ class LiveCheckTests(unittest.TestCase):
         routes = healthy() | {f"https://{APEX}/": (200, None, page)}
         self.assertEqual(self.failed(self.run_checks(routes)), [])
 
+    def test_content_before_a_later_head_disqualifies_its_title(self):
+        for prefix in ("<title>Error 1000</title>", "Error 1000", "<p>Error</p>", "<head></head>", "<meta>"):
+            with self.subTest(prefix=prefix):
+                body = f"<!doctype html>{prefix}<head><title>Camden Stroh</title></head>"
+                results = self.run_checks(healthy() | {f"https://{APEX}/": (200, None, body)})
+                self.assertFalse(results[1][0], results[1][1])
+
     def fetch_with(self, responses):
         """Run the real fetch over real HTTPResponse parsing; responses maps (scheme, host) to raw bytes."""
 
@@ -250,6 +257,19 @@ class LiveCheckTests(unittest.TestCase):
         ):
             self.assertTrue(self.failed(self.fetch_with(self.real_world() | {key: raw})), key)
 
+    def test_chunked_responses_need_the_final_blank_line_on_each_endpoint(self):
+        for key, raw in self.real_world().items():
+            head, body = raw.split(b"\r\nContent-Length:", 1)
+            body = body.split(b"\r\n\r\n", 1)[1]
+            chunk = b"%x\r\n%b\r\n" % (len(body), body) if body else b""
+            raw = head + b"\r\nTransfer-Encoding: chunked\r\n\r\n" + chunk + b"0\r\n"
+            for trailers in (b"", b"Digest: example\r\n"):
+                with self.subTest(endpoint=key, trailers=trailers):
+                    complete = self.real_world() | {key: raw + trailers + b"\r\n"}
+                    partial = self.real_world() | {key: raw + trailers}
+                    self.assertEqual(self.failed(self.fetch_with(complete)), [])
+                    self.assertTrue(self.failed(self.fetch_with(partial)), key)
+
     def test_body_at_the_read_limit_fails_unless_it_arrived_complete(self):
         cap = 10**6  # the documented read limit
         title = b"<head><title>Camden Stroh</title></head>"
@@ -276,7 +296,7 @@ class LiveCheckTests(unittest.TestCase):
 
 
 class DeployDoneCheckTests(unittest.TestCase):
-    def deploy_with(self, lock_packages, installed_packages):
+    def deploy_with(self, lock_packages, installed_packages, cached_packages=None):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
         base = Path(root.name)
@@ -284,7 +304,11 @@ class DeployDoneCheckTests(unittest.TestCase):
         (base / "dist").mkdir()
         (base / "dist" / "index.html").write_text("ok")
         (base / "package-lock.json").write_text(json.dumps({"packages": {"": {}, **lock_packages}}))
-        (base / "node_modules" / ".package-lock.json").write_text(json.dumps({"packages": installed_packages}))
+        cached = installed_packages if cached_packages is None else cached_packages
+        (base / "node_modules" / ".package-lock.json").write_text(json.dumps({"packages": cached}))
+        for name, metadata in installed_packages.items():
+            (base / name).mkdir(parents=True)
+            (base / name / "package.json").write_text(json.dumps(metadata))
         spec = importlib.util.spec_from_file_location("done_check", LIVE.with_name("done_check.py"))
         done = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(done)
@@ -310,6 +334,20 @@ class DeployDoneCheckTests(unittest.TestCase):
         self.assertEqual(code, 0)
         steps = [call.args[0][1:] for call in run.call_args_list if call.args[0][0] == "npm"]
         self.assertEqual(steps, [["run", "build"]])
+
+    def test_current_npm_cache_cannot_mask_installed_package_versions(self):
+        name = "node_modules/a"
+        for optional in (False, True):
+            lock = {name: {"version": "2", "optional": optional}}
+            for version in (None, "1", "2"):
+                with self.subTest(optional=optional, version=version):
+                    installed = {} if version is None else {name: {"version": version}}
+                    code, run = self.deploy_with(lock, installed, cached_packages=lock)
+                    if version == "2" or (optional and version is None):
+                        self.assertEqual(code, 0)
+                    else:
+                        self.assertIsInstance(code, SystemExit)
+                        run.assert_not_called()
 
     def test_cold_deploy_fails_clearly_without_running_npm_ci(self):
         spec = importlib.util.spec_from_file_location("done_check", LIVE.with_name("done_check.py"))
