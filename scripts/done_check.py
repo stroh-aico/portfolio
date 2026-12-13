@@ -33,7 +33,6 @@ def stale_dependencies() -> str | None:  # offline: node_modules must hold what 
             continue  # the root entry, and platform extras npm skips on this machine
         if installed.get(name, {}).get("version") != package.get("version"):
             return f"node_modules is out of date with package-lock.json at {name}"
-    return None
 
 
 def main(argv: list[str]) -> int:
