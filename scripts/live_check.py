@@ -34,8 +34,7 @@ def describe(error, url):
 
 
 def check_redirect(fetcher, start, apex):
-    allowed = {apex, f"www.{apex}"}
-    url = start
+    url, allowed = start, {apex, f"www.{apex}"}
     for _ in range(MAX_HOPS):
         status, location, _body = fetcher(url)
         if status not in (301, 302, 303, 307, 308) or not location:
