@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 // sha256 prefix of each page's whitespace-normalized body text, taken before the redesign (#13).
 const textHashes: Record<string, string> = {
@@ -79,14 +80,46 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('dark mode: the preference gives a dark background, light mode a light one', async ({ page }) => {
+test('stylesheet uses a single colour scheme', () => {
+  const css = readFileSync('src/styles/global.css', 'utf8');
+  expect(css).not.toContain('prefers-color-scheme');
+});
+
+test('both browser preferences use the same dark blue background', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  const light = luminance(channels((await colours(page)).bg));
+  const light = channels((await colours(page)).bg);
   await page.emulateMedia({ colorScheme: 'dark' });
-  const dark = luminance(channels((await colours(page)).bg));
-  expect(light).toBeGreaterThan(0.5);
-  expect(dark).toBeLessThan(0.1);
+  const dark = channels((await colours(page)).bg);
+  expect(dark).toEqual(light);
+  expect(dark[2]).toBeGreaterThan(Math.max(dark[0], dark[1]));
+  expect(luminance(dark)).toBeLessThan(0.1);
+});
+
+test('wide screens use at least 1400px while project paragraphs fit within 80ch', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  for (const route of Object.keys(textHashes)) {
+    await page.goto(route);
+    const width = await page.locator('main').evaluate((main) => {
+      const style = getComputedStyle(main);
+      return main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    });
+    expect(width, route).toBeGreaterThanOrEqual(1400);
+    if (route === '/') continue;
+    const paragraphs = page.locator('main p');
+    expect(await paragraphs.count()).toBeGreaterThan(0);
+    for (const paragraph of await paragraphs.all()) {
+      const fits = await paragraph.evaluate((p) => {
+        const probe = document.createElement('span');
+        probe.style.cssText = 'position:absolute;width:80ch';
+        p.append(probe);
+        const limit = probe.getBoundingClientRect().width;
+        probe.remove();
+        return p.getBoundingClientRect().width <= limit;
+      });
+      expect(fits, route).toBe(true);
+    }
+  }
 });
 
 test('layout: no horizontal scrolling at a phone width, and links stay visible', async ({ page }) => {
