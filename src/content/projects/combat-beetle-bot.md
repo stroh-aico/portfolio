@@ -29,9 +29,6 @@ media:
 - file: combat-beetle-bot/course-run.mp4
   alt: The robot weaving between orange cones on the course.
   poster: combat-beetle-bot/course-run-poster.jpg
-- file: combat-beetle-bot/drive-lab.mp4
-  alt: The robot driving and turning on a lab floor.
-  poster: combat-beetle-bot/drive-lab-poster.jpg
 - file: combat-beetle-bot/drive-hallway.mp4
   alt: The robot driving quickly across a hallway floor.
   poster: combat-beetle-bot/drive-hallway-poster.jpg
