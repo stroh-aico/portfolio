@@ -217,10 +217,9 @@ class DeployDoneCheckTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("done_check", LIVE.with_name("done_check.py"))
         done = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(done)
-        with tempfile.TemporaryDirectory() as empty, mock.patch.object(done, "ROOT", Path(empty)):
-            with mock.patch.object(done.shutil, "which", return_value="npm"):
-                with mock.patch.object(done.subprocess, "run") as run, self.assertRaises(SystemExit) as raised:
-                    done.main(["deploy"])
+        patches = (mock.patch.object(done, "ROOT", Path(tempfile.mkdtemp())), mock.patch.object(done.shutil, "which", return_value="npm"))
+        with patches[0], patches[1], mock.patch.object(done.subprocess, "run") as run, self.assertRaises(SystemExit) as raised:
+            done.main(["deploy"])
         run.assert_not_called()
         self.assertIn("npm ci", str(raised.exception))
         self.assertIn("online", str(raised.exception))
