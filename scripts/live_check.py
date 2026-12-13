@@ -74,9 +74,8 @@ def check_redirect(fetcher, start, apex):
         if status not in (301, 302, 303, 307, 308) or not location:
             break
         target = urlsplit(urljoin(url, location))
-        default_port = 80 if target.scheme == "http" else 443
-        on_site = target.scheme in ("http", "https") and target.hostname in hosts
-        on_site = on_site and target.port in (None, default_port)
+        port_ok = target.port in (None, 80 if target.scheme == "http" else 443)
+        on_site = port_ok and target.scheme in ("http", "https") and target.hostname in hosts
         if not on_site:
             return False, f"{start} redirects off the site (host, scheme or port) to {target.geturl()}"
         url = urlunsplit((target.scheme, target.hostname, target.path or "/", target.query, ""))
@@ -94,7 +93,7 @@ def run_checks(base_url, fetcher=fetch):
         page = Title()
         page.feed(body)
         title_ok = status == 200 and TITLE in (page.text or "")
-        results = [(True, f"TLS certificate valid for {apex}"), (title_ok, f"{home} status {status}, title {page.text!r}")]
+        results = [(True, "TLS certificate valid"), (title_ok, f"{home} status {status}, title {page.text!r}")]
     for start in (f"http://{apex}/", f"https://www.{apex}/"):
         try:
             results.append(check_redirect(fetcher, start, apex))
