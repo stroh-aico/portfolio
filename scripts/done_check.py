@@ -32,8 +32,8 @@ def stale_dependencies() -> str | None:  # offline: node_modules must hold what 
             continue
         directory = ROOT / name
         try:
-            installed = json.loads((directory / "package.json").read_text(encoding="utf-8"))
-            version = installed["version"]
+            manifest = (directory / "package.json").read_text(encoding="utf-8")
+            version = json.loads(manifest)["version"]
         except FileNotFoundError:
             if package.get("optional") and not directory.exists():
                 continue

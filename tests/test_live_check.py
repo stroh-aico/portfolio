@@ -260,8 +260,8 @@ class LiveCheckTests(unittest.TestCase):
 
     def test_chunked_responses_need_the_final_blank_line_on_each_endpoint(self):
         for key, raw in self.real_world().items():
-            head, body = raw.split(b"\r\nContent-Length:", 1)
-            body = body.split(b"\r\n\r\n", 1)[1]
+            headers, body = raw.split(b"\r\n\r\n", 1)
+            head = headers.rsplit(b"\r\n", 1)[0]  # replace the fixture's Content-Length
             chunk = b"%x\r\n%b\r\n" % (len(body), body) if body else b""
             raw = head + b"\r\nTransfer-Encoding: chunked\r\n\r\n" + chunk + b"0\r\n"
             for trailers in (b"", b"Digest: example\r\n"):
