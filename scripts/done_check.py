@@ -22,8 +22,7 @@ MODES = {
 UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 
 
-def stale_dependencies() -> str | None:
-    """Offline freshness check: node_modules must hold what package-lock.json asks for."""
+def stale_dependencies() -> str | None:  # offline: node_modules must hold what package-lock.json asks for
     try:
         wanted = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
         installed = json.loads((ROOT / "node_modules" / ".package-lock.json").read_text(encoding="utf-8"))["packages"]
@@ -48,8 +47,7 @@ def main(argv: list[str]) -> int:
         print("done_check: npm not found on PATH", file=sys.stderr)
         return 1
     mode = argv[0]
-    problem = stale_dependencies() if mode == "deploy" else None
-    if problem:
+    if mode == "deploy" and (problem := stale_dependencies()):
         sys.exit(f"done_check: {problem}; run `npm ci` once while online, then rerun (deploy needs no network)")
     for step in MODES[mode]:
         print(f"done_check: npm {' '.join(step)}", flush=True)

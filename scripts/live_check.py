@@ -12,11 +12,9 @@ MAX_HOPS = 3
 TIMEOUT = 10
 MAX_BODY = 1_000_000  # a response over this, or one that does not arrive whole, fails
 ERRORS = (OSError, ValueError, http.client.HTTPException)
-VOID = {"meta", "link", "base", "br", "hr", "img", "input"}
 
 
 def fetch(url):
-    """GET url once; return (status, Location, body). Raise IncompleteRead unless the whole body arrived."""
     parts = urlsplit(url)
     connect = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     conn = connect(parts.hostname, timeout=TIMEOUT)
@@ -25,9 +23,7 @@ def fetch(url):
         conn.request("GET", path, headers={"User-Agent": "portfolio-live-check"})
         response = conn.getresponse()
         declared = int(response.getheader("Content-Length") or 0)
-        if declared > MAX_BODY:
-            raise http.client.IncompleteRead(b"", declared)
-        body = response.read(MAX_BODY + 1)  # one byte past the limit shows a body that does not fit
+        body = response.read(MAX_BODY + 1)  # the extra byte shows a body that does not fit
         if len(body) > MAX_BODY or len(body) < declared:  # read(n) returns a short body silently
             raise http.client.IncompleteRead(body, max(declared - len(body), 1))
         return response.status, response.getheader("Location"), body.decode("utf-8", "replace")
@@ -36,29 +32,22 @@ def fetch(url):
 
 
 class Title(HTMLParser):
-    """Text of the document's first <title>, which must be a direct child of <head>."""
+    """Text of the first <title> that is a direct child of <head>; nothing else counts."""
 
     def __init__(self):
         super().__init__()
-        self.text = ""
-        self.open_tags = []
-        self.reading = False
-        self.done = False
-
-    def directly_in_head(self):
-        return [tag for tag in self.open_tags if tag != "html"] == ["head"]
+        self.text, self.open_tags, self.reading = None, [], False
 
     def handle_starttag(self, tag, attrs):
-        if tag in VOID:
+        if tag in ("meta", "link", "base"):  # void elements never open a scope
             return
-        if tag == "title" and not self.done and self.directly_in_head():
-            self.reading = True
+        in_head = [name for name in self.open_tags if name != "html"] == ["head"]
+        if tag == "title" and in_head and self.text is None:
+            self.text, self.reading = "", True
         self.open_tags.append(tag)
 
     def handle_endtag(self, tag):
-        if tag == "title" and self.reading:
-            self.reading = False
-            self.done = True
+        self.reading = self.reading and tag != "title"
         if tag in self.open_tags:
             while self.open_tags.pop() != tag:
                 pass
@@ -79,21 +68,15 @@ def describe(error, url):
 
 
 def check_redirect(fetcher, start, apex):
-    """Follow redirects from start; pass only if they stay on the site and end at a 200 on the https apex."""
-    url = start
-    hosts = {apex, f"www.{apex}"}
-    goal = f"https://{apex}/"
+    url, hosts, goal = start, {apex, f"www.{apex}"}, f"https://{apex}/"
     for _ in range(MAX_HOPS + 1):  # the last fetch must be the 200, not another redirect
         status, location, _ = fetcher(url)
         if status not in (301, 302, 303, 307, 308) or not location:
             break
         target = urlsplit(urljoin(url, location))
         default_port = 80 if target.scheme == "http" else 443
-        on_site = (
-            target.scheme in ("http", "https")
-            and target.hostname in hosts
-            and target.port in (None, default_port)
-        )
+        on_site = target.scheme in ("http", "https") and target.hostname in hosts
+        on_site = on_site and target.port in (None, default_port)
         if not on_site:
             return False, f"{start} redirects off the site (host, scheme or port) to {target.geturl()}"
         url = urlunsplit((target.scheme, target.hostname, target.path or "/", target.query, ""))
@@ -110,11 +93,8 @@ def run_checks(base_url, fetcher=fetch):
     else:
         page = Title()
         page.feed(body)
-        title_ok = status == 200 and TITLE in page.text
-        results = [
-            (True, f"TLS certificate valid for {apex}"),
-            (title_ok, f"{home} status {status}, title {page.text!r}"),
-        ]
+        title_ok = status == 200 and TITLE in (page.text or "")
+        results = [(True, f"TLS certificate valid for {apex}"), (title_ok, f"{home} status {status}, title {page.text!r}")]
     for start in (f"http://{apex}/", f"https://www.{apex}/"):
         try:
             results.append(check_redirect(fetcher, start, apex))
