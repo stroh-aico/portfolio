@@ -1,5 +1,6 @@
 import http.client
 import io
+import json
 import importlib.util
 import socket
 import ssl
@@ -10,7 +11,7 @@ from pathlib import Path
 
 LIVE = Path(__file__).resolve().parents[1] / "scripts" / "live_check.py"
 APEX = "camdenstroh.com"
-GOOD_PAGE = (200, None, "<title>Camden Stroh</title>")
+GOOD_PAGE = (200, None, "<html><head><title>Camden Stroh</title></head><body></body></html>")
 
 
 def load():
@@ -59,7 +60,7 @@ class LiveCheckTests(unittest.TestCase):
         self.assertEqual(len(results), 4)
 
     def test_apex_must_return_200_with_site_title(self):
-        for page in ((200, None, "Error 1000"), (522, None, "<title>Camden Stroh</title>")):
+        for page in ((200, None, "Error 1000"), (522, None, "<head><title>Camden Stroh</title></head>")):
             routes = healthy() | {f"https://{APEX}/": page}
             results = self.run_checks(routes)
             self.assertEqual([ok for ok, _ in results[:2]], [True, False], page)
@@ -110,7 +111,7 @@ class LiveCheckTests(unittest.TestCase):
         self.assertEqual(len(self.failed(self.run_checks(routes))), 1)
 
     def test_title_outside_title_element_fails(self):
-        page = (200, None, "<title>Error 1000</title><h1>Camden Stroh</h1>")
+        page = (200, None, "<head><title>Error 1000</title></head><h1>Camden Stroh</h1>")
         routes = healthy() | {f"https://{APEX}/": page}
         self.assertEqual(len(self.failed(self.run_checks(routes))), 1)
 
@@ -137,9 +138,9 @@ class LiveCheckTests(unittest.TestCase):
 
     def test_commented_or_lookalike_title_fails(self):
         for head in (
-            "<!-- <title>Camden Stroh</title> --><title>Error 1000</title>",
-            "<title>Error 1000</title><title-card>Camden Stroh</title-card>",
-            "<title-card>Camden Stroh</title-card>",
+            "<head><!-- <title>Camden Stroh</title> --><title>Error 1000</title></head>",
+            "<head><title>Error 1000</title><title-card>Camden Stroh</title-card></head>",
+            "<head><title-card>Camden Stroh</title-card></head>",
         ):
             routes = healthy() | {f"https://{APEX}/": (200, None, head)}
             self.assertEqual(len(self.failed(self.run_checks(routes))), 1, head)
@@ -162,12 +163,19 @@ class LiveCheckTests(unittest.TestCase):
             routes = healthy() | {source: redirect(f"https://{APEX}:0/")}
             self.assertEqual(len(self.failed(self.run_checks(routes))), 1, source)
 
-    def test_title_text_in_script_template_or_attribute_fails(self):
+    def test_expected_text_outside_the_document_title_fails(self):
+        # No earlier error title anywhere: the only expected text is outside the head <title>.
         for head in (
-            "<title>Error 1000</title><script>var t = '<title>Camden Stroh</title>';</script>",
-            "<title>Error 1000</title><template><title>Camden Stroh</title></template>",
-            "<title>Error 1000</title><div data-x='<title>Camden Stroh</title>'></div>",
-            "<body><h1>Hi</h1><title>Camden Stroh</title></body>",
+            "<head><script>var t = '<title>Camden Stroh</title>';</script></head>",
+            "<head><template><title>Camden Stroh</title></template></head>",
+            "<head></head><div data-x='<title>Camden Stroh</title>'></div>",
+            "<head></head><body><h1>Hi</h1><title>Camden Stroh</title></body>",
+            "<head></head><body><noscript><title>Camden Stroh</title></noscript></body>",
+            "<head></head><body><math><title>Camden Stroh</title></math></body>",
+            "<head></head><body><select><title>Camden Stroh</title></select></body>",
+            "<head><noscript><title>Camden Stroh</title></noscript></head>",
+            "<head><title></title><title>Camden Stroh</title></head>",
+            "<title>Camden Stroh</title>",
         ):
             routes = healthy() | {f"https://{APEX}/": (200, None, head)}
             results = self.run_checks(routes)
@@ -179,33 +187,88 @@ class LiveCheckTests(unittest.TestCase):
         routes = healthy() | {f"https://{APEX}/": (200, None, page)}
         self.assertEqual(self.failed(self.run_checks(routes)), [])
 
-    def test_truncated_body_raises_from_the_real_fetch(self):
-        raw = b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n<title>Camden Stroh</title>"
+    def fetch_with(self, responses):
+        """Run the real fetch over real HTTPResponse parsing; responses maps (scheme, host) to raw bytes."""
 
         class Sock:
+            def __init__(self, raw):
+                self.raw = raw
+
             def makefile(self, *_):
-                return io.BytesIO(raw)
+                return io.BytesIO(self.raw)
 
-        class Conn:
-            def __init__(self, *_, **__):
-                pass
+        def conn_for(scheme):
+            class Conn:
+                def __init__(self, host, **_):
+                    self.raw = responses[(scheme, host)]
 
-            def request(self, *_, **__):
-                pass
+                def request(self, *_, **__):
+                    pass
 
-            def getresponse(self):
-                response = http.client.HTTPResponse(Sock())
-                response.begin()
-                return response
+                def getresponse(self):
+                    response = http.client.HTTPResponse(Sock(self.raw))
+                    response.begin()
+                    return response
 
-            def close(self):
-                pass
+                def close(self):
+                    pass
 
-        with mock.patch.object(http.client, "HTTPConnection", Conn), mock.patch.object(http.client, "HTTPSConnection", Conn):
-            with self.assertRaises(http.client.IncompleteRead):
-                self.live.fetch(f"https://{APEX}/")
-            results = self.live.run_checks(f"https://{APEX}", self.live.fetch)
-        self.assertEqual(len(self.failed(results)), 4)
+            return Conn
+
+        patches = (
+            mock.patch.object(http.client, "HTTPConnection", conn_for("http")),
+            mock.patch.object(http.client, "HTTPSConnection", conn_for("https")),
+        )
+        with patches[0], patches[1]:
+            return self.live.run_checks(f"https://{APEX}", self.live.fetch)
+
+    def raw_ok(self, length=None, body=b"<head><title>Camden Stroh</title></head>"):
+        size = len(body) if length is None else length
+        return b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % size + body
+
+    def raw_redirect(self, length=None, body=b""):
+        size = len(body) if length is None else length
+        head = b"HTTP/1.1 301 Moved\r\nLocation: https://%b/\r\nContent-Length: %d\r\n\r\n" % (APEX.encode(), size)
+        return head + body
+
+    def real_world(self, **overrides):
+        world = {
+            ("https", APEX): self.raw_ok(),
+            ("http", APEX): self.raw_redirect(),
+            ("https", f"www.{APEX}"): self.raw_redirect(),
+        }
+        return world | overrides
+
+    def test_the_real_fetch_passes_a_healthy_site(self):
+        self.assertEqual(self.failed(self.fetch_with(self.real_world())), [])
+
+    def test_short_body_fails_on_every_endpoint(self):
+        for key, raw in (
+            (("https", APEX), self.raw_ok(length=100)),
+            (("http", APEX), self.raw_redirect(length=100)),
+            (("https", f"www.{APEX}"), self.raw_redirect(length=100)),
+        ):
+            self.assertTrue(self.failed(self.fetch_with(self.real_world() | {key: raw})), key)
+
+    def test_body_at_the_read_limit_fails_unless_it_arrived_complete(self):
+        cap = 10**6  # the documented read limit
+        title = b"<head><title>Camden Stroh</title></head>"
+        # Content-Length over the cap: fail even though exactly cap bytes arrive.
+        over = self.raw_ok(length=cap + 1, body=title + b"x" * (cap - len(title)))
+        over_redirect = self.raw_redirect(length=cap + 1, body=b"x" * cap)
+        for key, raw in (
+            (("https", APEX), over),
+            (("http", APEX), over_redirect),
+            (("https", f"www.{APEX}"), over_redirect),
+        ):
+            failed = self.failed(self.fetch_with(self.real_world() | {key: raw}))
+            self.assertTrue(failed, key)
+        # No Content-Length and more than the cap: cannot be read completely, so fail.
+        chunk = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + title + b"x" * cap
+        self.assertTrue(self.failed(self.fetch_with(self.real_world() | {("https", APEX): chunk})))
+        # A complete body of exactly the cap passes.
+        exact = self.raw_ok(body=title + b"x" * (cap - len(title)))
+        self.assertEqual(self.failed(self.fetch_with(self.real_world() | {("https", APEX): exact})), [])
 
     def test_main_exit_codes(self):
         self.assertEqual(self.live.main([], fake(healthy())), 0)
@@ -213,6 +276,41 @@ class LiveCheckTests(unittest.TestCase):
 
 
 class DeployDoneCheckTests(unittest.TestCase):
+    def deploy_with(self, lock_packages, installed_packages):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        base = Path(root.name)
+        (base / "node_modules").mkdir()
+        (base / "dist").mkdir()
+        (base / "dist" / "index.html").write_text("ok")
+        (base / "package-lock.json").write_text(json.dumps({"packages": {"": {}, **lock_packages}}))
+        (base / "node_modules" / ".package-lock.json").write_text(json.dumps({"packages": installed_packages}))
+        spec = importlib.util.spec_from_file_location("done_check", LIVE.with_name("done_check.py"))
+        done = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(done)
+        finished = mock.Mock(returncode=0)
+        with mock.patch.object(done, "ROOT", base), mock.patch.object(done.shutil, "which", return_value="npm"), mock.patch.object(done.subprocess, "run", return_value=finished) as run:
+            try:
+                code = done.main(["deploy"])
+            except SystemExit as raised:
+                code = raised
+        return code, run
+
+    def test_stale_dependencies_are_refused_without_running_anything(self):
+        lock = {"node_modules/a": {"version": "1.0.0"}, "node_modules/b": {"version": "2.0.0"}}
+        for installed in ({"node_modules/a": {"version": "1.0.0"}}, {"node_modules/a": {"version": "1.0.0"}, "node_modules/b": {"version": "1.9.0"}}):
+            code, run = self.deploy_with(lock, installed)
+            run.assert_not_called()
+            self.assertIsInstance(code, SystemExit, installed)
+            self.assertIn("npm ci", str(code))
+
+    def test_current_dependencies_run_offline_and_skip_optional_extras(self):
+        lock = {"node_modules/a": {"version": "1.0.0"}, "node_modules/win": {"version": "1.0.0", "optional": True}}
+        code, run = self.deploy_with(lock, {"node_modules/a": {"version": "1.0.0"}})
+        self.assertEqual(code, 0)
+        steps = [call.args[0][1:] for call in run.call_args_list if call.args[0][0] == "npm"]
+        self.assertEqual(steps, [["run", "build"]])
+
     def test_cold_deploy_fails_clearly_without_running_npm_ci(self):
         spec = importlib.util.spec_from_file_location("done_check", LIVE.with_name("done_check.py"))
         done = importlib.util.module_from_spec(spec)
