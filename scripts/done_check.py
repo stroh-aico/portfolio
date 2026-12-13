@@ -4,6 +4,7 @@
 the workflow policy tests and npm run check:all. `projects` builds and runs the project checks.
 """
 
+import json
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,21 @@ MODES = {
 UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 
 
+def stale_dependencies() -> str | None:
+    """Offline freshness check: node_modules must hold what package-lock.json asks for."""
+    try:
+        wanted = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+        installed = json.loads((ROOT / "node_modules" / ".package-lock.json").read_text(encoding="utf-8"))["packages"]
+    except (OSError, ValueError, KeyError):
+        return "node_modules is missing or unreadable"
+    for name, package in wanted.items():
+        if not name or package.get("optional"):
+            continue  # the root entry, and platform extras npm skips on this machine
+        if installed.get(name, {}).get("version") != package.get("version"):
+            return f"node_modules is out of date with package-lock.json at {name}"
+    return None
+
+
 def main(argv: list[str]) -> int:
     if argv == ["live"]:
         return subprocess.run([sys.executable, "scripts/live_check.py"], cwd=ROOT).returncode
@@ -32,8 +48,9 @@ def main(argv: list[str]) -> int:
         print("done_check: npm not found on PATH", file=sys.stderr)
         return 1
     mode = argv[0]
-    if mode == "deploy" and not (ROOT / "node_modules" / ".package-lock.json").is_file():
-        sys.exit("done_check: node_modules missing; run `npm ci` once while online, then rerun (deploy needs no network)")
+    problem = stale_dependencies() if mode == "deploy" else None
+    if problem:
+        sys.exit(f"done_check: {problem}; run `npm ci` once while online, then rerun (deploy needs no network)")
     for step in MODES[mode]:
         print(f"done_check: npm {' '.join(step)}", flush=True)
         if subprocess.run([npm, *step], cwd=ROOT).returncode != 0:
