@@ -20,8 +20,7 @@ def fetch(url):
         target = parts._replace(scheme="", netloc="", fragment="").geturl() or "/"
         conn.request("GET", target, headers={"User-Agent": "portfolio-live-check"})
         response = conn.getresponse()
-        body = response.read(1_000_000).decode("utf-8", "replace")
-        return response.status, response.getheader("Location"), body
+        return response.status, response.getheader("Location"), response.read(10**6).decode("utf-8", "replace")
     finally:
         conn.close()
 
