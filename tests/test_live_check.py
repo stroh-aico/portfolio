@@ -259,15 +259,16 @@ class LiveCheckTests(unittest.TestCase):
             self.assertTrue(self.failed(self.fetch_with(self.real_world() | {key: raw})), key)
 
     def test_chunked_responses_need_the_final_blank_line_on_each_endpoint(self):
-        for key, raw in self.real_world().items():
+        world = self.real_world()
+        for key, raw in world.items():
             headers, body = raw.split(b"\r\n\r\n", 1)
             head = headers.rsplit(b"\r\n", 1)[0]  # replace the fixture's Content-Length
             chunk = b"%x\r\n%b\r\n" % (len(body), body) if body else b""
             raw = head + b"\r\nTransfer-Encoding: chunked\r\n\r\n" + chunk + b"0\r\n"
             for trailers in (b"", b"Digest: example\r\n"):
                 with self.subTest(endpoint=key, trailers=trailers):
-                    complete = self.real_world() | {key: raw + trailers + b"\r\n"}
-                    partial = self.real_world() | {key: raw + trailers}
+                    partial = world | {key: raw + trailers}
+                    complete = world | {key: partial[key] + b"\r\n"}
                     self.assertEqual(self.failed(self.fetch_with(complete)), [])
                     self.assertTrue(self.failed(self.fetch_with(partial)), key)
 
