@@ -2,6 +2,8 @@
 
 `scaffold` runs npm ci, npm run build and npm run check; `checks` runs npm ci, npm run build,
 the workflow policy tests and npm run check:all. `projects` builds and runs the project checks.
+`deploy` builds and runs the live_check unit tests (no network); `live` runs live_check.py against
+the deployed site and fails until DNS and Pages are set up.
 """
 
 import shutil
@@ -16,13 +18,16 @@ MODES = {
     "checks": [["ci"], ["run", "build"], ["run", "check:all"]],
     "privacy": [["run", "build"]],
     "design": [["ci"], ["run", "build"], ["run", "check"]],
+    "deploy": [["ci"], ["run", "build"]],
 }
 UNITTEST = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p"]
 
 
 def main(argv: list[str]) -> int:
+    if argv == ["live"]:
+        return subprocess.run([sys.executable, "scripts/live_check.py"], cwd=ROOT).returncode
     if len(argv) != 1 or argv[0] not in MODES:
-        print("usage: done_check.py scaffold|checks|projects|privacy|design", file=sys.stderr)
+        print("usage: done_check.py scaffold|checks|projects|privacy|design|deploy|live", file=sys.stderr)
         return 2
     npm = shutil.which("npm")
     if npm is None:
@@ -40,7 +45,11 @@ def main(argv: list[str]) -> int:
             message = "done_check: FAILED, dist/index.html missing after build"
             print(message, file=sys.stderr)
             return 1
-        pattern = {"projects": "test_check_content.py", "checks": "test_*.py"}.get(mode)
+        pattern = {
+            "projects": "test_check_content.py",
+            "checks": "test_*.py",
+            "deploy": "test_live_check.py",
+        }.get(mode)
         if pattern and subprocess.run([*UNITTEST, pattern], cwd=ROOT).returncode:
             print("done_check: FAILED at the workflow policy tests", file=sys.stderr)
             return 1
