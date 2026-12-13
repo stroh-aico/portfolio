@@ -36,7 +36,7 @@ def describe(error, url):
 def check_redirect(fetcher, start, apex):
     url, hosts, goal = start, {apex, f"www.{apex}"}, f"https://{apex}/"
     for _ in range(MAX_HOPS + 1):  # the last fetch must be the 200, not another redirect
-        status, location, _body = fetcher(url)
+        status, location, _ = fetcher(url)
         if status not in (301, 302, 303, 307, 308) or not location:
             break
         nxt = urlsplit(urljoin(url, location))
@@ -50,7 +50,7 @@ def run_checks(base_url, fetcher=fetch):
     apex = urlsplit(base_url).hostname
     home = f"https://{apex}/"
     try:
-        status, _location, body = fetcher(home)
+        status, _, body = fetcher(home)
     except ERRORS as error:
         results = [(False, describe(error, home))] * 2
     else:
