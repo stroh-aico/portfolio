@@ -1,8 +1,11 @@
 import http.client
+import io
 import importlib.util
 import socket
 import ssl
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 LIVE = Path(__file__).resolve().parents[1] / "scripts" / "live_check.py"
@@ -58,7 +61,9 @@ class LiveCheckTests(unittest.TestCase):
     def test_apex_must_return_200_with_site_title(self):
         for page in ((200, None, "Error 1000"), (522, None, "<title>Camden Stroh</title>")):
             routes = healthy() | {f"https://{APEX}/": page}
-            self.assertTrue(self.failed(self.run_checks(routes)))
+            results = self.run_checks(routes)
+            self.assertEqual([ok for ok, _ in results[:2]], [True, False], page)
+            self.assertIn("title", results[1][1])
 
     def test_http_serving_content_fails(self):
         routes = healthy() | {f"http://{APEX}/": GOOD_PAGE}
@@ -148,9 +153,77 @@ class LiveCheckTests(unittest.TestCase):
                 self.fail(f"raised {raised!r} instead of returning FAIL lines")
             self.assertEqual(len(self.failed(results)), 4)
 
+    def test_explicit_default_https_port_passes(self):
+        routes = healthy() | {f"https://www.{APEX}/": redirect(f"https://{APEX}:443/")}
+        self.assertEqual(self.failed(self.run_checks(routes)), [])
+
+    def test_explicit_port_zero_fails_on_both_sources(self):
+        for source in (f"http://{APEX}/", f"https://www.{APEX}/"):
+            routes = healthy() | {source: redirect(f"https://{APEX}:0/")}
+            self.assertEqual(len(self.failed(self.run_checks(routes))), 1, source)
+
+    def test_title_text_in_script_template_or_attribute_fails(self):
+        for head in (
+            "<title>Error 1000</title><script>var t = '<title>Camden Stroh</title>';</script>",
+            "<title>Error 1000</title><template><title>Camden Stroh</title></template>",
+            "<title>Error 1000</title><div data-x='<title>Camden Stroh</title>'></div>",
+            "<body><h1>Hi</h1><title>Camden Stroh</title></body>",
+        ):
+            routes = healthy() | {f"https://{APEX}/": (200, None, head)}
+            results = self.run_checks(routes)
+            self.assertFalse(results[1][0], head)
+            self.assertEqual(len(self.failed(results)), 1, head)
+
+    def test_real_title_in_head_still_passes(self):
+        page = "<!doctype html><html><head><meta charset='utf-8'><title>Camden Stroh | Portfolio</title></head><body></body></html>"
+        routes = healthy() | {f"https://{APEX}/": (200, None, page)}
+        self.assertEqual(self.failed(self.run_checks(routes)), [])
+
+    def test_truncated_body_raises_from_the_real_fetch(self):
+        raw = b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n<title>Camden Stroh</title>"
+
+        class Sock:
+            def makefile(self, *_):
+                return io.BytesIO(raw)
+
+        class Conn:
+            def __init__(self, *_, **__):
+                pass
+
+            def request(self, *_, **__):
+                pass
+
+            def getresponse(self):
+                response = http.client.HTTPResponse(Sock())
+                response.begin()
+                return response
+
+            def close(self):
+                pass
+
+        with mock.patch.object(http.client, "HTTPConnection", Conn), mock.patch.object(http.client, "HTTPSConnection", Conn):
+            with self.assertRaises(http.client.IncompleteRead):
+                self.live.fetch(f"https://{APEX}/")
+            results = self.live.run_checks(f"https://{APEX}", self.live.fetch)
+        self.assertEqual(len(self.failed(results)), 4)
+
     def test_main_exit_codes(self):
         self.assertEqual(self.live.main([], fake(healthy())), 0)
         self.assertEqual(self.live.main([f"https://{APEX}"], fake(healthy() | {f"http://{APEX}/": GOOD_PAGE})), 1)
+
+
+class DeployDoneCheckTests(unittest.TestCase):
+    def test_cold_deploy_fails_clearly_without_running_npm_ci(self):
+        spec = importlib.util.spec_from_file_location("done_check", LIVE.with_name("done_check.py"))
+        done = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(done)
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(done, "ROOT", Path(empty)):
+            with mock.patch.object(done.shutil, "which", return_value="npm"):
+                with mock.patch.object(done.subprocess, "run") as run, mock.patch("sys.stderr", new=io.StringIO()) as err:
+                    self.assertEqual(done.main(["deploy"]), 1)
+        run.assert_not_called()
+        self.assertIn("npm ci", err.getvalue())
+        self.assertIn("online", err.getvalue())
 
 
 if __name__ == "__main__":
