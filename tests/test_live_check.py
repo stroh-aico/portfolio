@@ -99,6 +99,23 @@ class LiveCheckTests(unittest.TestCase):
         routes = healthy() | {f"https://{APEX}/": bad}
         self.assertTrue(any("TLS" in line for line in self.failed(self.run_checks(routes))))
 
+    def test_redirect_to_wrong_port_fails(self):
+        routes = healthy() | {f"https://www.{APEX}/": redirect(f"https://{APEX}:444/")}
+        self.assertEqual(len(self.failed(self.run_checks(routes))), 1)
+
+    def test_title_outside_title_element_fails(self):
+        page = (200, None, "<title>Error 1000</title><h1>Camden Stroh</h1>")
+        routes = healthy() | {f"https://{APEX}/": page}
+        self.assertEqual(len(self.failed(self.run_checks(routes))), 1)
+
+    def test_malformed_location_is_a_failed_line_not_an_exception(self):
+        routes = healthy() | {f"http://{APEX}/": redirect("http://[bad")}
+        try:
+            results = self.run_checks(routes)
+        except ValueError as error:
+            self.fail(f"raised {error!r} instead of returning a FAIL line")
+        self.assertEqual(len(self.failed(results)), 1)
+
     def test_main_exit_codes(self):
         self.assertEqual(self.live.main([], fake(healthy())), 0)
         self.assertEqual(self.live.main([f"https://{APEX}"], fake(healthy() | {f"http://{APEX}/": GOOD_PAGE})), 1)
