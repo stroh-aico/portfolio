@@ -55,8 +55,7 @@ def run_checks(base_url, fetcher=fetch):
     try:
         status, _location, body = fetcher(home)
     except OSError as error:
-        failure = (False, describe(error, home))
-        results = [failure, failure]
+        results = [(False, describe(error, home))] * 2
     else:
         found = re.search(rf"<title[^>]*>[^<]*{TITLE}", body, re.I) is not None
         results = [
