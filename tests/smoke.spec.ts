@@ -31,10 +31,12 @@ test('origin filter: another port or a lookalike host is outside the preview ori
   ]);
 });
 
-test('home page: one h1, lang attribute, placeholder headline', async ({ page }) => {
+test('the home page has one heading with the exact portfolio title', async ({ page }) => {
   await page.goto('/');
+  const title = "Camden Stroh's Portfolio";
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('h1')).toHaveText('Camden Stroh, mechanical engineering');
+  await expect(page.locator('h1')).toHaveText(title);
+  await expect(page).toHaveTitle(title);
   const lang = await page.locator('html').getAttribute('lang');
   expect(lang).toBeTruthy();
 });

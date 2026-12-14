@@ -150,6 +150,58 @@ test('wide screens use at least 1400px while project paragraphs fit within 80ch'
   }
 });
 
+test('hero fills the first screen with a two by two photo grid', async ({ page }) => {
+  for (const { width, height } of [{ width: 1920, height: 1080 }, { width: 360, height: 740 }]) {
+    await test.step(`${width}x${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+
+      const hero = page.locator('section[data-testid="hero"]');
+      const photos = hero.locator('img');
+      const heading = hero.locator('h1');
+      await expect(photos).toHaveCount(4);
+      await expect(heading).toBeVisible();
+      await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+
+      const { heroBox, headingBox, photoBoxes, scrollY } = await hero.evaluate((section) => {
+        const box = (element: Element) => {
+          const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+          return { left, right, top, bottom, width, height };
+        };
+        return {
+          heroBox: box(section),
+          headingBox: box(section.querySelector('h1')!),
+          photoBoxes: [...section.querySelectorAll('img')].map(box),
+          scrollY: window.scrollY,
+        };
+      });
+      expect(scrollY).toBe(0);
+      expect(heroBox.bottom).toBeGreaterThanOrEqual(height);
+      expect(headingBox.left).toBeGreaterThanOrEqual(heroBox.left);
+      expect(headingBox.right).toBeLessThanOrEqual(heroBox.right);
+      expect(headingBox.top).toBeGreaterThanOrEqual(heroBox.top);
+      expect(headingBox.bottom).toBeLessThanOrEqual(heroBox.bottom);
+
+      const tolerance = 1;
+      photoBoxes.sort((a, b) => a.top - b.top);
+      const rows = [photoBoxes.slice(0, 2), photoBoxes.slice(2)];
+      expect(rows[1][0].top - rows[0][1].top).toBeGreaterThan(tolerance);
+      for (const row of rows) {
+        row.sort((a, b) => a.left - b.left);
+        const [left, right] = row;
+        expect(Math.abs(left.top - right.top)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(left.left)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(right.left - width / 2)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(right.right - width)).toBeLessThanOrEqual(tolerance);
+        for (const photo of row) {
+          expect(Math.abs(photo.width - width / 2)).toBeLessThanOrEqual(tolerance);
+          expect(photo.height).toBeGreaterThan(0);
+        }
+      }
+    });
+  }
+});
+
 test('layout: no horizontal scrolling at a phone width, and links stay visible', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   for (const route of Object.keys(textHashes)) {
