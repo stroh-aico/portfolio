@@ -9,11 +9,14 @@ const projects = approved.filter(({ id }) => id !== 'quant-ml-bot').sort((a, b) 
 const software = approved.find(({ id }) => id === 'quant-ml-bot');
 const firstCardPhotoId = projects.find(({ data }) => data.cardPhoto)?.id;
 const cardPhotos = import.meta.glob<ImageMetadata>('../../public/images/**/*.jpg', { import: 'default' });
-const cards = await Promise.all(projects.map(async ({ id, data }) => ({
+const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, title, summary } }) => ({
   id,
-  data,
-  photo: data.cardPhoto && await getImage({
-    src: await cardPhotos[`../../public/images/${data.cardPhoto.file}`](),
+  title,
+  summary,
+  cardPhoto,
+  isFirstCardPhoto: id === firstCardPhotoId,
+  photo: cardPhoto && await getImage({
+    src: await cardPhotos[`../../public/images/${cardPhoto.file}`](),
     format: 'jpeg',
     quality: 70,
     width: 480,
@@ -28,20 +31,20 @@ const cards = await Promise.all(projects.map(async ({ id, data }) => ({
   <h1>Camden Stroh, mechanical engineering</h1>
   <h2 id="projects">Engineering projects</h2>
   <div class="cards">
-    {cards.map(({ id, data, photo }) => <article>
-      {photo && data.cardPhoto && <img
-        src={`/images/${data.cardPhoto.file}`}
+    {cards.map(({ id, title, summary, cardPhoto, isFirstCardPhoto, photo }) => <article>
+      {photo && cardPhoto && <img
+        src={`/images/${cardPhoto.file}`}
         srcset={photo.srcSet.attribute}
         sizes="(min-width: 60rem) 25vw, 100vw"
-        alt={data.cardPhoto.alt}
+        alt={cardPhoto.alt}
         width={photo.attributes.width}
         height={photo.attributes.height}
-        loading={id === firstCardPhotoId ? undefined : 'lazy'}
-        decoding={id === firstCardPhotoId ? undefined : 'async'}
-        fetchpriority={id === firstCardPhotoId ? 'high' : undefined}
+        loading={isFirstCardPhoto ? undefined : 'lazy'}
+        decoding={isFirstCardPhoto ? undefined : 'async'}
+        fetchpriority={isFirstCardPhoto ? 'high' : undefined}
       />}
-      <h3><a href={`/projects/${id}/`}>{data.title}</a></h3>
-      <p>{data.summary}</p>
+      <h3><a href={`/projects/${id}/`}>{title}</a></h3>
+      <p>{summary}</p>
     </article>)}
   </div>
   {software && <section id="software">
