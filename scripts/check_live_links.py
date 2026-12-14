@@ -44,8 +44,9 @@ def fetch(url):
         body = ""
         if is_html(content_type) and response.status == 200:
             raw = response.read(live_check.MAX_BODY + 1)
-            if len(raw) > live_check.MAX_BODY:
-                raise http.client.IncompleteRead(raw, 1)
+            declared = int(response.getheader("Content-Length") or 0)
+            if len(raw) > live_check.MAX_BODY or len(raw) < declared:  # read(n) may return a short body silently
+                raise http.client.IncompleteRead(raw, max(declared - len(raw), 1))
             body = raw.decode("utf-8", "replace")
         return response.status, response.getheader("Location"), content_type, body
     finally:
@@ -102,12 +103,16 @@ def run_checks(base_url, fetcher=fetch):
         parser = Links()
         parser.feed(body)
         for href in parser.hrefs:
-            url = urldefrag(urljoin(final, href))[0]
-            parts = urlsplit(url)
-            if parts.scheme not in ("http", "https") or url in seen:
+            try:
+                url = urldefrag(urljoin(final, href))[0]
+                scheme, same_origin = urlsplit(url).scheme, origin_of(url) == origin
+            except ValueError as error:
+                failures.append(f"{href!r} (linked from {page}) is not a valid URL: {error}")
+                continue
+            if scheme not in ("http", "https") or url in seen:
                 continue
             seen.add(url)
-            if origin_of(url) == origin:
+            if same_origin:
                 queue.append(url)
             else:
                 fetch_ok(url, page)
