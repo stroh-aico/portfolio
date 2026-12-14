@@ -93,6 +93,28 @@ class LiveLinkTests(unittest.TestCase):
         self.assertEqual(len(failures), 4, failures)
         self.assertNotIn("mailto:a@b.c", self.calls)
 
+    def test_links_resolve_against_the_final_url_after_a_redirect(self):
+        routes = {
+            f"{BASE}/": page("/old/"),
+            f"{BASE}/old/": (301, "/new/", "text/html", ""),
+            f"{BASE}/new/": page("child"),
+            f"{BASE}/new/child": page(),
+        }
+        self.assertEqual(self.run_links(routes), [])
+        self.assertNotIn(f"{BASE}/old/child", self.calls)
+
+    def test_a_redirect_off_the_origin_is_not_crawled(self):
+        routes = {
+            f"{BASE}/": page("/out/", f"http://camdenstroh.com/plain"),
+            f"{BASE}/out/": (302, "https://other.example/p", "text/html", ""),
+            "https://other.example/p": page("child"),
+            "http://camdenstroh.com/plain": page("deeper"),
+        }
+        self.assertEqual(self.run_links(routes), [])
+        self.assertNotIn("https://other.example/child", self.calls)
+        self.assertNotIn(f"{BASE}/out/child", self.calls)
+        self.assertNotIn("http://camdenstroh.com/deeper", self.calls)
+
     def test_main_exit_code_follows_failures(self):
         good = fake({f"{BASE}/": page()}, [])
         bad = fake({f"{BASE}/": page("/missing/")}, [])
