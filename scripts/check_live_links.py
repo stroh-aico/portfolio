@@ -3,6 +3,7 @@
 Crawls same-origin HTML pages reachable from `/`; external destinations are fetched once, never crawled.
 """
 
+import functools
 import http.client
 import sys
 from collections import deque
@@ -31,18 +32,19 @@ def is_html(content_type):
     return (content_type or "").split(";")[0].strip().lower() in ("text/html", "application/xhtml+xml")
 
 
-def fetch(url):
-    """GET url once; return (status, Location, content type, body). Only HTML bodies are read."""
+def fetch(url, crawl_origin=None):
+    """GET url once; return (status, Location, content type, body). Only HTML of the crawl origin is read."""
     parts = urlsplit(url)
     connect = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     conn = connect(parts.hostname, parts.port, timeout=live_check.TIMEOUT)
+    conn.response_class = live_check.CompleteResponse  # chunked bodies must end with their closing CRLF
     try:
         path = parts._replace(scheme="", netloc="", fragment="").geturl() or "/"
         conn.request("GET", path, headers={"User-Agent": "portfolio-live-check"})
         response = conn.getresponse()
         content_type = response.getheader("Content-Type") or ""
         body = ""
-        if is_html(content_type) and response.status == 200:
+        if is_html(content_type) and response.status == 200 and crawl_origin in (None, origin_of(url)):
             raw = response.read(live_check.MAX_BODY + 1)
             declared = int(response.getheader("Content-Length") or 0)
             if len(raw) > live_check.MAX_BODY or len(raw) < declared:  # read(n) may return a short body silently
@@ -76,10 +78,11 @@ def origin_of(url):
     return parts.scheme, parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)
 
 
-def run_checks(base_url, fetcher=fetch):
+def run_checks(base_url, fetcher=None):
     origin = origin_of(base_url)
+    fetcher = fetcher or functools.partial(fetch, crawl_origin=origin)
     home = f"{origin[0]}://{urlsplit(base_url).netloc}/"
-    queue, seen, failures = deque([home]), {home}, []
+    queue, seen, failures = deque([(home, None)]), {home}, []
 
     def fetch_ok(url, source=None):
         """Return (final url, content type, body) of a good response; else record the failure, return None."""
@@ -95,8 +98,8 @@ def run_checks(base_url, fetcher=fetch):
         return final, ctype, body
 
     while queue:
-        page = queue.popleft()
-        fetched = fetch_ok(page)
+        page, source = queue.popleft()
+        fetched = fetch_ok(page, source)
         if fetched is None or origin_of(fetched[0]) != origin or not is_html(fetched[1]):
             continue  # a redirect off the origin, or a non-HTML response, is checked, never parsed
         final, _, body = fetched
@@ -113,13 +116,17 @@ def run_checks(base_url, fetcher=fetch):
                 continue
             seen.add(url)
             if same_origin:
-                queue.append(url)
+                queue.append((url, page))
             else:
-                fetch_ok(url, page)
+                landed = fetch_ok(url, page)
+                back = landed and urldefrag(landed[0])[0]
+                if back and origin_of(back) == origin and is_html(landed[1]) and back not in seen:
+                    seen.add(back)  # an external link that lands back on the site: crawl where it landed
+                    queue.append((back, page))
     return failures
 
 
-def main(argv, fetcher=fetch):
+def main(argv, fetcher=None):
     failures = run_checks(argv[0] if argv else "https://camdenstroh.com", fetcher)
     print("\n".join(f"FAIL {line}" for line in failures) or "PASS all live links work")
     return 1 if failures else 0
