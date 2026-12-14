@@ -36,14 +36,22 @@ def legacy_fetch(url):
     return status, location, "text/html", body
 
 
+class RedirectError(Exception):
+    pass
+
+
 def get(fetcher, url):
-    """Fetch url, following up to MAX_HOPS redirects; return (status, body)."""
+    """Fetch url, following up to MAX_HOPS redirects; return (status, body) of a real response."""
     for _ in range(live_check.MAX_HOPS + 1):
         status, location, _, body = fetcher(url)
-        if status not in REDIRECTS or not location:
+        if status not in REDIRECTS:
             return status, body
+        if not location:
+            raise RedirectError(f"status {status} redirect without a Location header")
         url = urljoin(url, location)
-    return status, body
+        if urlsplit(url).scheme not in ("http", "https"):
+            raise RedirectError(f"redirect to a non-HTTP(S) target {url}")
+    raise RedirectError(f"more than {live_check.MAX_HOPS} redirects, last to {url}")
 
 
 def run_checks(base_url, fetcher=legacy_fetch):
@@ -56,7 +64,7 @@ def run_checks(base_url, fetcher=legacy_fetch):
         where = f" (linked from {source})" if source else ""
         try:
             status, body = get(fetcher, url)
-        except live_check.ERRORS as error:
+        except (*live_check.ERRORS, RedirectError) as error:
             failures.append(f"{url}{where} could not be fetched: {error!r}")
             return None
         if (status >= 400) if source else (status != 200):  # a page must be 200; a link just not an error
