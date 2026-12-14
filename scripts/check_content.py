@@ -64,7 +64,10 @@ def load(root):
             paths = [file, item.get("poster", "")] if file.endswith(".mp4") else [file]
             if not all(ASSET.fullmatch(p) and (images / p).is_file() for p in paths):
                 raise ValueError(f"{slug}: missing or invalid media asset or poster")
-        entry = dict(data, id=slug, order=order.index(slug), approved=True)
+        entry = dict(
+            data, id=slug, order=order.index(slug), approved=True,
+            media=media, evidence=evidence, self_reported=reported,
+        )
         if slug != software:
             selected = data.get("card_photo")
             photos = (item for item in media if item["file"].endswith(".jpg"))
@@ -72,9 +75,7 @@ def load(root):
             if photo is None:
                 raise ValueError(f"{slug}: card needs an approved photo")
             entry["cardPhoto"] = photo
-        entries.append(
-            dict(entry, media=media, evidence=evidence, self_reported=reported)
-        )
+        entries.append(entry)
     return entries
 
 
