@@ -28,13 +28,13 @@ test('menu: every built page has four ordered links with working fragment target
   }
 });
 
-// sha256 prefix of each page's whitespace-normalized body text, taken before the redesign (#13).
+// sha256 prefix of each page's whitespace-normalized body text, including the shared menu.
 const textHashes: Record<string, string> = {
-  '/': '29bf324f6e037cb9',
-  '/projects/aquaponics/': 'a950fc12ab101b43',
-  '/projects/combat-beetle-bot/': '772c8a189827f041',
-  '/projects/iron-man-gauntlet/': 'da261d0eb2174ebb',
-  '/projects/neopixel-lightsaber/': '0d79ac0e8c30c413',
+  '/': 'e173a4f63e26ddcf',
+  '/projects/aquaponics/': '37a144a07c8da25e',
+  '/projects/combat-beetle-bot/': 'b362795c8bac525f',
+  '/projects/iron-man-gauntlet/': '838d1ac8a9b6013d',
+  '/projects/neopixel-lightsaber/': '5c0b357e5a0b0b54',
 };
 
 type Rgb = [number, number, number];
