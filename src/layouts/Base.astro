@@ -7,7 +7,7 @@ interface Props {
   title: string;
 }
 const { title } = Astro.props;
-const isNotFound = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') === '/404';
+const isNotFound = /^\/404(\.html|\/)?$/.test(Astro.url.pathname);
 const canonical = isNotFound ? undefined : new URL(Astro.url.pathname, Astro.site).href;
 ---
 
