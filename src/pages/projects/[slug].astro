@@ -18,11 +18,24 @@ const { project } = Astro.props;
   <h2>Tools</h2><p>{project.tools}</p>
   <h2>Result</h2><p>{project.result}</p>
   {project.self_reported && <small>self-reported</small>}
-  {project.media.map(({ file, alt, poster }) => poster
-    ? <video src={`/images/${file}`} poster={`/images/${poster}`} aria-label={alt} controls preload="none"></video>
-    : <img src={`/images/${file}`} alt={alt} loading="lazy" />)}
+  <div class="gallery">
+    {project.media.map(({ file, alt, poster }) => poster
+      ? <video src={`/images/${file}`} poster={`/images/${poster}`} aria-label={alt} controls preload="none"></video>
+      : <img src={`/images/${file}`} alt={alt} loading="lazy" />)}
+  </div>
 </Base>
 
 <style>
-  img, video { display: block; max-width: 100%; height: auto; margin-block: 1rem; }
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    align-items: start;
+    gap: var(--space-md);
+    margin-block: var(--space-lg);
+  }
+
+  img, video {
+    box-sizing: border-box;
+    width: 100%;
+  }
 </style>

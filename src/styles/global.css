@@ -1,20 +1,20 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --color-bg: #faf8f4;
-  --color-surface: #ffffff;
-  --color-text: #1c1b1a;
-  --color-muted: #5c5750;
-  --color-link: #0b5a8a;
-  --color-accent: #b4501e;
-  --color-border: #ded8cc;
+  --color-bg: #0c1a2b;
+  --color-surface: #243342;
+  --color-text: #eef3f7;
+  --color-muted: #b4bfca;
+  --color-link: #a4d9ff;
+  --color-accent: #7abfe8;
+  --color-border: #475665;
 
   --space-sm: 0.5rem;
   --space-md: 1rem;
   --space-lg: 2rem;
   --space-xl: 4rem;
   --radius: 0.5rem;
-  --measure: 44rem;
+  --gutter: clamp(1rem, 5vw, 8rem);
 
   --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-heading: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
@@ -24,28 +24,27 @@
   background: var(--color-bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #14171c;
-    --color-surface: #1d2128;
-    --color-text: #e8e6e1;
-    --color-muted: #a8a59e;
-    --color-link: #7cc0f0;
-    --color-accent: #e0925f;
-    --color-border: #343a44;
-  }
-}
-
 body {
   margin: 0;
   line-height: 1.65;
   overflow-wrap: anywhere;
+  --gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%2394cdec' opacity='.22' stroke-width='2'%3E%3Cpath d='M35 6h10l2 7 7 3 7-4 7 7-4 7 3 7 7 2v10l-7 2-3 7 4 7-7 7-7-4-7 3-2 7H35l-2-7-7-3-7 4-7-7 4-7-3-7-7-2V35l7-2 3-7-4-7 7-7 7 4 7-3Z'/%3E%3Ccircle cx='40' cy='40' r='17'/%3E%3Ccircle cx='40' cy='40' r='7'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: var(--gear), var(--gear);
+  background-position: left 3rem, right 20rem;
+  background-size: var(--gutter) var(--gutter);
+  background-repeat: no-repeat;
+}
+
+main, body > footer {
+  margin-inline: var(--gutter);
 }
 
 main {
-  max-width: var(--measure);
-  margin: 0 auto;
-  padding: var(--space-xl) var(--space-md) var(--space-lg);
+  padding-block: var(--space-xl) var(--space-lg);
+}
+
+p {
+  max-inline-size: 72ch;
 }
 
 h1, h2, h3 {
@@ -86,6 +85,7 @@ a:hover {
 
 main > ul {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--space-sm);
   margin: 0;
   padding: 0;
@@ -117,9 +117,7 @@ img, video {
 }
 
 body > footer {
-  max-width: var(--measure);
-  margin: 0 auto;
-  padding: var(--space-md) var(--space-md) var(--space-xl);
+  padding-block: var(--space-md) var(--space-xl);
   border-top: 1px solid var(--color-border);
   color: var(--color-muted);
   font-size: 0.9rem;
