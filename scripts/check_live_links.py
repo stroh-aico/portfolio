@@ -1,0 +1,85 @@
+"""Live link check: `python scripts/check_live_links.py [base_url]`; exit 0 only if every link works.
+
+Crawls same-origin HTML pages reachable from `/`; external destinations are fetched once, never crawled.
+"""
+
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urldefrag, urljoin, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import live_check  # noqa: E402  (reuse PR #20's fetch as shipped)
+
+REDIRECTS = (301, 302, 303, 307, 308)
+
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.hrefs = []
+
+    def handle_starttag(self, tag, attrs):
+        href = dict(attrs).get("href")
+        if tag == "a" and href:
+            self.hrefs.append(href)
+
+
+def is_html_path(path):
+    last = path.rsplit("/", 1)[-1]
+    return "." not in last or last.endswith((".html", ".htm"))
+
+
+def get(fetcher, url):
+    """Fetch url, following up to MAX_HOPS redirects; return (status, body)."""
+    for _ in range(live_check.MAX_HOPS + 1):
+        status, location, body = fetcher(url)
+        if status not in REDIRECTS or not location:
+            return status, body
+        url = urljoin(url, location)
+    return status, body
+
+
+def run_checks(base_url, fetcher=live_check.fetch):
+    origin = urlsplit(base_url)
+    home = f"{origin.scheme}://{origin.netloc}/"
+    queue, seen, failures = [home], {home}, []
+    while queue:
+        page = queue.pop(0)
+        try:
+            status, body = get(fetcher, page)
+        except live_check.ERRORS as error:
+            failures.append(f"{page} could not be fetched: {error!r}")
+            continue
+        if status != 200:
+            failures.append(f"{page} returned status {status}")
+            continue
+        parser = Links()
+        parser.feed(body)
+        for href in parser.hrefs:
+            url = urldefrag(urljoin(page, href))[0]
+            parts = urlsplit(url)
+            if parts.scheme not in ("http", "https") or url in seen:
+                continue
+            seen.add(url)
+            if parts.netloc == origin.netloc and is_html_path(parts.path):
+                queue.append(url)
+                continue
+            try:
+                status, _ = get(fetcher, url)
+            except live_check.ERRORS as error:
+                failures.append(f"{url} (linked from {page}) could not be fetched: {error!r}")
+                continue
+            if status >= 400:
+                failures.append(f"{url} (linked from {page}) returned status {status}")
+    return failures
+
+
+def main(argv, fetcher=live_check.fetch):
+    failures = run_checks(argv[0] if argv else "https://camdenstroh.com", fetcher)
+    print("\n".join(f"FAIL {line}" for line in failures) or "PASS all live links work")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
