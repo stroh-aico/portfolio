@@ -10,13 +10,14 @@ const software = approved.find(({ id }) => id === 'quant-ml-bot');
 const firstCardPhotoId = projects.find(({ data }) => data.cardPhoto)?.id;
 const cardPhotos = import.meta.glob<ImageMetadata>('../../public/images/**/*.jpg', { import: 'default' });
 const pageTitle = "Camden Stroh's Portfolio";
-const heroPhotos = await Promise.all([
+const heroPhotoPaths = [
   'combat-beetle-bot/assembled-wedge.jpg',
   'aquaponics/system-day.jpg',
   'iron-man-gauntlet/worn-lit.jpg',
   'neopixel-lightsaber/night-blue.jpg',
-].filter((file) => `../../public/images/${file}` in cardPhotos).map(async (file) => getImage({
-  src: await cardPhotos[`../../public/images/${file}`](),
+].map((file) => `../../public/images/${file}`).filter((path) => path in cardPhotos);
+const heroPhotos = await Promise.all(heroPhotoPaths.map(async (path) => getImage({
+  src: await cardPhotos[path](),
   format: 'jpeg',
   quality: 60,
   width: 960,
