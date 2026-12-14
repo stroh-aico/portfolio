@@ -1,7 +1,6 @@
 """Live link check: `python scripts/check_live_links.py [base_url]`; exit 0 only if every link works.
 
-Crawls same-origin HTML pages reachable from `/`; external destinations are fetched once, never crawled.
-"""
+Crawls same-origin HTML pages reachable from `/`; external destinations are fetched once, never crawled."""
 
 import functools
 import http.client
@@ -33,7 +32,6 @@ def is_html(content_type):
 
 
 def fetch(url, crawl_origin=None):
-    """GET url once; return (status, Location, content type, body). Only HTML of the crawl origin is read."""
     parts = urlsplit(url)
     connect = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     conn = connect(parts.hostname, parts.port, timeout=live_check.TIMEOUT)
@@ -60,7 +58,6 @@ class RedirectError(Exception):
 
 
 def get(fetcher, url):
-    """Follow up to MAX_HOPS redirects; return (final url, status, content type, body)."""
     for _ in range(live_check.MAX_HOPS + 1):
         status, location, ctype, body = fetcher(url)
         if status not in REDIRECTS:
@@ -85,7 +82,6 @@ def run_checks(base_url, fetcher=None):
     queue, seen, failures = deque([(home, None)]), {home}, []
 
     def fetch_ok(url, source=None):
-        """Return (final url, content type, body) of a good response; else record the failure, return None."""
         where = f" (linked from {source})" if source else ""
         try:
             final, status, ctype, body = get(fetcher, url)
