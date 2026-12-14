@@ -31,7 +31,7 @@ test('menu: every built page has four ordered links with working fragment target
 
 // sha256 prefix of each page's whitespace-normalized body text, including the shared menu.
 const textHashes: Record<string, string> = {
-  '/': 'db7e91ab5946c8e8',
+  '/': 'c2d99968a3ff1db7',
   '/projects/quant-ml-bot/': '2eab6499c61e4483',
   '/projects/aquaponics/': '37a144a07c8da25e',
   '/projects/combat-beetle-bot/': 'b362795c8bac525f',

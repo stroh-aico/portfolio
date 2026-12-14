@@ -9,6 +9,19 @@ const projects = approved.filter(({ id }) => id !== 'quant-ml-bot').sort((a, b) 
 const software = approved.find(({ id }) => id === 'quant-ml-bot');
 const firstCardPhotoId = projects.find(({ data }) => data.cardPhoto)?.id;
 const cardPhotos = import.meta.glob<ImageMetadata>('../../public/images/**/*.jpg', { import: 'default' });
+const pageTitle = "Camden Stroh's Portfolio";
+const heroPhotos = await Promise.all([
+  'combat-beetle-bot/assembled-wedge.jpg',
+  'aquaponics/system-day.jpg',
+  'iron-man-gauntlet/worn-lit.jpg',
+  'neopixel-lightsaber/night-blue.jpg',
+].map(async (file) => getImage({
+  src: await cardPhotos[`../../public/images/${file}`](),
+  format: 'jpeg',
+  quality: 60,
+  width: 960,
+  widths: [360, 640, 960],
+})));
 const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, title, summary } }) => ({
   id,
   title,
@@ -27,8 +40,20 @@ const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, tit
 })));
 ---
 
-<Base title="Camden Stroh">
-  <h1>Camden Stroh, mechanical engineering</h1>
+<Base title={pageTitle}>
+  <section class="hero" data-testid="hero">
+    <div class="hero-photos">
+      {heroPhotos.map((photo) => <img
+        src={photo.src}
+        srcset={photo.srcSet.attribute}
+        sizes="50vw"
+        width={photo.attributes.width}
+        height={photo.attributes.height}
+        alt=""
+      />)}
+    </div>
+    <h1>{pageTitle}</h1>
+  </section>
   <h2 id="projects">Engineering projects</h2>
   <div class="cards">
     {cards.map(({ id, title, summary, cardPhoto, isFirstCardPhoto, photo }) => <article>
@@ -57,6 +82,56 @@ const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, tit
 </Base>
 
 <style>
+  :global(main):has(> .hero) {
+    padding-block-start: 0;
+  }
+
+  .hero {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-height: calc(100svh - 1lh - 2 * var(--space-sm) - 1px);
+    margin: 0 calc(0px - var(--gutter));
+    padding: 0;
+    border: 0;
+    background: var(--color-bg);
+  }
+
+  .hero-photos, .hero::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .hero-photos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-photos img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .hero::after {
+    content: '';
+    background: rgb(8 24 48 / 65%);
+  }
+
+  .hero h1 {
+    margin: 0;
+    padding: var(--space-lg) var(--gutter);
+    border: 0;
+    color: white;
+    text-align: center;
+  }
+
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
