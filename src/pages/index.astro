@@ -43,12 +43,12 @@ const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, tit
 <Base title={pageTitle}>
   <section class="hero" data-testid="hero">
     <div class="hero-photos">
-      {heroPhotos.map(({ src, srcSet, attributes: { width, height } }) => <img
-        src={src}
-        srcset={srcSet.attribute}
+      {heroPhotos.map((photo) => <img
+        src={photo.src}
+        srcset={photo.srcSet.attribute}
         sizes="50vw"
-        width={width}
-        height={height}
+        width={photo.attributes.width}
+        height={photo.attributes.height}
         alt=""
       />)}
     </div>

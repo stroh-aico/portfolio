@@ -151,9 +151,10 @@ test('wide screens use at least 1400px while project paragraphs fit within 80ch'
 });
 
 test('hero fills the first screen with a two by two photo grid', async ({ page }) => {
-  for (const { width, height } of [{ width: 1920, height: 1080 }, { width: 360, height: 740 }]) {
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 360, height: 740 }]) {
+    const { width, height } = viewport;
     await test.step(`${width}x${height}`, async () => {
-      await page.setViewportSize({ width, height });
+      await page.setViewportSize(viewport);
       await page.goto('/');
 
       const hero = page.locator('section[data-testid="hero"]');
