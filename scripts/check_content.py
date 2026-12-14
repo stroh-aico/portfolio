@@ -42,8 +42,8 @@ def load(root):
         if data.get("approved") not in {"true", "yes"}:
             continue
         original = approved.get(slug, {})
-        if original.get("approved") != "yes" or any(
-            data.get(key) != original.get(key) for key in (*FIELDS, "media", "evidence")
+        if not data.get("summary") or original.get("approved") != "yes" or any(
+            data.get(key) != original.get(key) for key in (*FIELDS, "summary", "media", "evidence")
         ):
             raise ValueError(f"{slug}: differs from approved-content.md")
         reported = data.get("self_reported") == "true"
@@ -65,6 +65,13 @@ def load(root):
             if not all(ASSET.fullmatch(p) and (images / p).is_file() for p in paths):
                 raise ValueError(f"{slug}: missing or invalid media asset or poster")
         entry = dict(data, id=slug, order=order.index(slug), approved=True)
+        if slug != software:
+            photos = [item for item in media if item["file"].endswith(".jpg")]
+            file = data.get("card_photo")
+            photo = next((item for item in photos if item["file"] == file), None) if file else next(iter(photos), None)
+            if photo is None:
+                raise ValueError(f"{slug}: card needs an approved photo")
+            entry["cardPhoto"] = photo
         entries.append(
             dict(entry, media=media, evidence=evidence, self_reported=reported)
         )
@@ -74,7 +81,7 @@ def load(root):
 def check_pages(dist, entries):
     for entry in entries:
         slug = entry["id"]
-        path = "index.html" if slug == "quant-ml-bot" else f"projects/{slug}/index.html"
+        path = f"projects/{slug}/index.html"
         rendered = html.unescape((dist / path).read_text(encoding="utf-8"))
         if any(f">{entry[field]}<" not in rendered for field in FIELDS):
             raise ValueError(f"{slug}: rendered text differs from approved-content.md")

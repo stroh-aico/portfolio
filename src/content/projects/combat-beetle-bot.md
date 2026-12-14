@@ -1,5 +1,7 @@
 ---
 title: The Iron Titan: Combat Beetle Bot
+summary: A sub-3-pound combat robot my team of 3 built, which set the class speed-and-agility record.
+card_photo: combat-beetle-bot/assembled-wedge.jpg
 problem: A class project for ME 2505 in my sophomore year of mechanical engineering: design, build and test a combat robot under 3 pounds to compete against other teams in speed, agility, acceleration, push and combat tests. Our goal was a robot that was quick, agile and very easy to maneuver. The hardest challenge was fitting everything inside a 3D printed chassis while staying under the weight limit, with relatively heavy batteries and motors. We were strategic about materials, infill, wall loops and other print settings, and careful about wheel thickness and how to protect the wheels.
 role: Project lead on a team of 3. I designed the chassis, wheels, motor assemblies and other parts in SolidWorks and 3D printed them in PLA, using melted-in heat inserts for stronger joints so parts stayed serviceable and replaceable. My two teammates handled the sheet metal protection, wheel protection and wheel grip, and machined the metal parts.
 tools: SolidWorks, 3D printing (PLA), heat-set inserts, 2 brushless DC motors, 2 ESCs, receiver and remote control, eight 1.5 V AA batteries and a battery holder, boost converter, sheet metal.

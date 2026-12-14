@@ -169,8 +169,9 @@ class ProjectBuildTests(unittest.TestCase):
             "iron-man-gauntlet",
             "neopixel-lightsaber",
         ]
-        self.assertEqual(re.findall(r'href="/projects/([^/]+)/"', home), slugs)
-        self.assertIn('href="https://github.com/cstroh01/Quant-ML-Bot"', home)
+        self.assertEqual(re.findall(r'href="/projects/([^/]+)/"', home), [*slugs, "quant-ml-bot"])
+        quant = (dist / "projects/quant-ml-bot/index.html").read_text(encoding="utf-8")
+        self.assertIn('href="https://github.com/cstroh01/Quant-ML-Bot"', quant)
         for slug in slugs:
             with self.subTest(slug=slug):
                 page = (dist / f"projects/{slug}/index.html").read_text(

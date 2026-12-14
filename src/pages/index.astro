@@ -4,16 +4,49 @@ import Base from '../layouts/Base.astro';
 
 const approved = await getCollection('projects', ({ data }) => data.approved);
 const projects = approved.filter(({ id }) => id !== 'quant-ml-bot').sort((a, b) => a.data.order - b.data.order);
-const software = approved.find(({ id }) => id === 'quant-ml-bot')?.data;
+const software = approved.find(({ id }) => id === 'quant-ml-bot');
 ---
 
 <Base title="Camden Stroh">
   <h1>Camden Stroh, mechanical engineering</h1>
   <h2 id="projects">Engineering projects</h2>
-  <ul>{projects.map(({ id, data }) => <li><a href={`/projects/${id}/`}>{data.title}</a></li>)}</ul>
+  <div class="cards">
+    {projects.map(({ id, data }) => <article>
+      {data.cardPhoto && <img src={`/images/${data.cardPhoto.file}`} alt={data.cardPhoto.alt} />}
+      <h3><a href={`/projects/${id}/`}>{data.title}</a></h3>
+      <p>{data.summary}</p>
+    </article>)}
+  </div>
   {software && <section id="software">
     <h2>Software</h2>
-    <h3><a href={software.link}>{software.title}</a></h3>
-    <p>{software.problem}</p><p>{software.role}</p><p>{software.tools}</p><p>{software.result}</p>
+    <article>
+      <h3><a href={`/projects/${software.id}/`}>{software.data.title}</a></h3>
+      <p>{software.data.summary}</p>
+    </article>
   </section>}
 </Base>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-md);
+  }
+
+  article {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-md);
+  }
+
+  article img {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  article h3, article p { margin: var(--space-sm) 0 0; }
+</style>

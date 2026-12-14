@@ -1,5 +1,7 @@
 ---
 title: Iron Man Gauntlet Prop
+summary: A wearable red and gold gauntlet with lights that react to motion and darkness.
+card_photo: iron-man-gauntlet/worn-lit.jpg
 problem: A personal project: build a movie-realistic Iron Man gauntlet prop with working lights. The hardest challenge was getting all of the pieces to snap into place, since all of the joints are purely friction fit. It took changing the scale and tolerances, and I reprinted 2 iterations of the gauntlet before it was sized correctly. Fitting all of the pieces on one build plate, so they were all at the same scale, took planning.
 role: My own project. I started from a custom gauntlet 3D model I found online, then scaled it to my arm, sliced it and printed every piece on my home 3D printer. I built and soldered the electronics harness from scratch, assembled everything, and painted it red and gold. I worked with Claude Code to build all of the code the system runs on.
 tools: 3D printing, Arduino Nano, 5 V boost converter, three 10-LED WS2818 strips, LED panel in the palm, motion sensor, light sensor, 18650 battery, resistors, capacitors, switch, soldering, paint, Claude Code.

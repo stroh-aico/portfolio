@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineCollection } from 'astro:content';
 
-type Project = Record<'id' | 'title' | 'problem' | 'role' | 'tools' | 'result', string> &
+type Project = Record<'id' | 'title' | 'summary' | 'problem' | 'role' | 'tools' | 'result', string> &
   Record<'approved' | 'self_reported', boolean> & {
     order: number;
     media: { file: string; alt: string; poster?: string }[];
+    cardPhoto?: { file: string; alt: string };
     link?: string;
   };
 
