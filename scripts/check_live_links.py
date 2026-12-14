@@ -88,17 +88,18 @@ def run_checks(base_url, fetcher=None):
         except (*live_check.ERRORS, RedirectError) as error:
             failures.append(f"{url}{where} could not be fetched: {error!r}")
             return None
-        if (status >= 400) if source else (status != 200):  # a page must be 200; a link just not an error
+        if status not in ((200, 204) if source else (200,)):  # a page must be 200; a link may also be 204
             failures.append(f"{url}{where} returned status {status}")
             return None
         return final, ctype, body
 
-    while queue:
+    while queue:  # external links are queued too: one fetch each, crawled only if they land on the site
         page, source = queue.popleft()
         fetched = fetch_ok(page, source)
         if fetched is None or origin_of(fetched[0]) != origin or not is_html(fetched[1]):
             continue  # a redirect off the origin, or a non-HTML response, is checked, never parsed
         final, _, body = fetched
+        seen.add(urldefrag(final)[0])
         parser = Links()
         parser.feed(body)
         for href in parser.hrefs:
@@ -111,14 +112,7 @@ def run_checks(base_url, fetcher=None):
             if scheme not in ("http", "https") or url in seen:
                 continue
             seen.add(url)
-            if same_origin:
-                queue.append((url, page))
-            else:
-                landed = fetch_ok(url, page)
-                back = landed and urldefrag(landed[0])[0]
-                if back and origin_of(back) == origin and is_html(landed[1]) and back not in seen:
-                    seen.add(back)  # an external link that lands back on the site: crawl where it landed
-                    queue.append((back, page))
+            queue.append((url, page))
     return failures
 
 
