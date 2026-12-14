@@ -1,5 +1,6 @@
 import http.client
 import importlib.util
+import io
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -34,11 +35,13 @@ def fake(routes, calls):
 class FakeResponse:
     def __init__(self, status, headers, body=b""):
         self.status, self.headers, self.body = status, headers, body
+        self.reads = []
 
     def getheader(self, name, default=None):
         return self.headers.get(name, default)
 
     def read(self, amount=None):
+        self.reads.append(amount)
         if self.status == 200 and not self.getheader("Content-Type", "").startswith("text/html"):
             raise AssertionError("a non-HTML body must not be downloaded")
         return self.body[:amount]
@@ -54,6 +57,39 @@ def fake_connection(response, made):
 
         def getresponse(self):
             return response
+
+        def close(self):
+            pass
+
+    return Connection
+
+
+class RawSocket:
+    def __init__(self, raw):
+        self.raw = raw
+
+    def makefile(self, mode="rb", *args, **kwargs):
+        return io.BytesIO(self.raw)
+
+
+def routed_connection(responses):
+    """Connections whose response is picked by (host, path); a raw bytes answer goes through response_class."""
+
+    class Connection:
+        response_class = http.client.HTTPResponse
+
+        def __init__(self, host, port=None, timeout=None):
+            self.host = host
+
+        def request(self, method, path, headers=None):
+            self.path = path
+
+        def getresponse(self):
+            answer = responses[(self.host, self.path)]
+            if isinstance(answer, bytes):
+                answer = self.response_class(RawSocket(answer))
+                answer.begin()
+            return answer
 
         def close(self):
             pass
@@ -86,6 +122,13 @@ class FetchTests(unittest.TestCase):
         response = FakeResponse(200, {"Content-Type": "text/html", "Content-Length": "9"}, b"<a>")
         with self.assertRaises(http.client.IncompleteRead):
             self.fetch("https://outside.example/", response)
+
+    def test_a_chunked_html_body_without_its_closing_crlf_is_an_error(self):
+        raw = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nTransfer-Encoding: chunked\r\n\r\n3\r\n<a>\r\n0\r\n"
+        connection = routed_connection({("outside.example", "/"): raw})
+        with mock.patch.object(http.client, "HTTPSConnection", connection):
+            with self.assertRaises(http.client.IncompleteRead):
+                self.tool.fetch("https://outside.example/")
 
     def test_an_html_body_is_returned_as_text(self):
         response = FakeResponse(200, {"Content-Type": "text/html; charset=utf-8"}, b"<a>")
@@ -196,6 +239,35 @@ class LiveLinkTests(unittest.TestCase):
         self.assertEqual(len(failures), 2, failures)
         self.assertIn("http://[bad/", failures[0])
         self.assertIn(f"{BASE}/missing/", failures[1])
+
+    def test_a_redirect_from_an_external_link_back_to_the_site_is_crawled(self):
+        routes = {
+            f"{BASE}/": page("https://outside.example/"),
+            "https://outside.example/": (302, f"{BASE}/returned/", "text/html", ""),
+            f"{BASE}/returned/": page("missing"),
+        }
+        failures = self.run_links(routes)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn(f"{BASE}/returned/missing", failures[0])
+
+    def test_a_204_link_is_not_a_failure_but_the_home_page_must_be_200(self):
+        routes = {f"{BASE}/": page("/empty.pdf", "/empty", "https://outside.example/ok"),
+                  f"{BASE}/empty.pdf": (204, None, "application/pdf", ""),
+                  f"{BASE}/empty": (204, None, "text/html", ""),
+                  "https://outside.example/ok": (204, None, "text/html", "")}
+        self.assertEqual(self.run_links(routes), [])
+        failures = self.run_links({f"{BASE}/": (204, None, "text/html", "")})
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("204", failures[0])
+
+    def test_a_large_external_html_page_is_healthy_and_never_read(self):
+        outside = FakeResponse(200, {"Content-Type": "text/html", "Content-Length": "1000001"}, b"x" * 1000001)
+        home = FakeResponse(200, {"Content-Type": "text/html"}, page("https://outside.example/big")[3].encode())
+        connection = routed_connection({("camdenstroh.com", "/"): home, ("outside.example", "/big"): outside})
+        with mock.patch.object(http.client, "HTTPSConnection", connection):
+            failures = self.tool.run_checks(BASE)
+        self.assertEqual(failures, [])
+        self.assertEqual(outside.reads, [])
 
     def test_main_exit_code_follows_failures(self):
         good = fake({f"{BASE}/": page()}, [])
