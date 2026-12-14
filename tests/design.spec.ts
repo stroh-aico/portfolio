@@ -1,14 +1,41 @@
 import { type Page, expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { parse, renderSync } from 'ultrahtml';
+import { querySelectorAll } from 'ultrahtml/selector';
 
-// sha256 prefix of each page's whitespace-normalized body text, taken before the redesign (#13).
+test('menu: every built page has four ordered links with working fragment targets', () => {
+  const files = readdirSync('dist', { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.html'));
+  expect(files).toContain('index.html');
+  const pages = new Map(files.map((file) => [
+    '/' + file.replaceAll('\\', '/').replace(/(^|\/)index\.html$/, '$1'),
+    parse(readFileSync(`dist/${file}`, 'utf8')),
+  ]));
+  for (const [route, page] of pages) {
+    const menus = querySelectorAll(page, 'nav');
+    expect(menus, `one nav on ${route}`).toHaveLength(1);
+    const links = querySelectorAll(menus[0], 'a');
+    expect(links.map((a) => [a.children.map(renderSync).join('').trim(), a.attributes.href]), route)
+      .toEqual([['Projects', '/#projects'], ['Software', '/#software'], ['Resume', '/resume.pdf'], ['Contact', '#contact']]);
+    const pageUrl = new URL(route, 'https://portfolio.test');
+    for (const link of links) {
+      const target = new URL(link.attributes.href, pageUrl);
+      if (target.hash) {
+        expect(pages.has(target.pathname), target.href).toBe(true);
+        expect(querySelectorAll(pages.get(target.pathname), target.hash), target.href).toHaveLength(1);
+      }
+    }
+  }
+});
+
+// sha256 prefix of each page's whitespace-normalized body text, including the shared menu.
 const textHashes: Record<string, string> = {
-  '/': '29bf324f6e037cb9',
-  '/projects/aquaponics/': 'a950fc12ab101b43',
-  '/projects/combat-beetle-bot/': '772c8a189827f041',
-  '/projects/iron-man-gauntlet/': 'da261d0eb2174ebb',
-  '/projects/neopixel-lightsaber/': '0d79ac0e8c30c413',
+  '/': 'e173a4f63e26ddcf',
+  '/projects/aquaponics/': '37a144a07c8da25e',
+  '/projects/combat-beetle-bot/': 'b362795c8bac525f',
+  '/projects/iron-man-gauntlet/': '838d1ac8a9b6013d',
+  '/projects/neopixel-lightsaber/': '5c0b357e5a0b0b54',
 };
 
 type Rgb = [number, number, number];

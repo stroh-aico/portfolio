@@ -9,9 +9,9 @@ const software = approved.find(({ id }) => id === 'quant-ml-bot')?.data;
 
 <Base title="Camden Stroh">
   <h1>Camden Stroh, mechanical engineering</h1>
-  <h2>Engineering projects</h2>
+  <h2 id="projects">Engineering projects</h2>
   <ul>{projects.map(({ id, data }) => <li><a href={`/projects/${id}/`}>{data.title}</a></li>)}</ul>
-  {software && <section>
+  {software && <section id="software">
     <h2>Software</h2>
     <h3><a href={software.link}>{software.title}</a></h3>
     <p>{software.problem}</p><p>{software.role}</p><p>{software.tools}</p><p>{software.result}</p>
