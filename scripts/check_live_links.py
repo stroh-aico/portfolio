@@ -3,6 +3,7 @@
 Crawls same-origin HTML pages reachable from `/`; external destinations are fetched once, never crawled.
 """
 
+import http.client
 import sys
 from collections import deque
 from html.parser import HTMLParser
@@ -30,12 +31,25 @@ def is_html(content_type):
     return (content_type or "").split(";")[0].strip().lower() in ("text/html", "application/xhtml+xml")
 
 
-def legacy_fetch(url):
-    status, location, body = live_check.fetch(url)
-    return status, location, "text/html", body
-
-
-fetch = legacy_fetch  # replaced by a port-aware fetch in the next commit
+def fetch(url):
+    """GET url once; return (status, Location, content type, body). Only HTML bodies are read."""
+    parts = urlsplit(url)
+    connect = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    conn = connect(parts.hostname, parts.port, timeout=live_check.TIMEOUT)
+    try:
+        path = parts._replace(scheme="", netloc="", fragment="").geturl() or "/"
+        conn.request("GET", path, headers={"User-Agent": "portfolio-live-check"})
+        response = conn.getresponse()
+        content_type = response.getheader("Content-Type") or ""
+        body = ""
+        if is_html(content_type) and response.status == 200:
+            raw = response.read(live_check.MAX_BODY + 1)
+            if len(raw) > live_check.MAX_BODY:
+                raise http.client.IncompleteRead(raw, 1)
+            body = raw.decode("utf-8", "replace")
+        return response.status, response.getheader("Location"), content_type, body
+    finally:
+        conn.close()
 
 
 class RedirectError(Exception):
@@ -61,7 +75,7 @@ def origin_of(url):
     return parts.scheme, parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)
 
 
-def run_checks(base_url, fetcher=legacy_fetch):
+def run_checks(base_url, fetcher=fetch):
     origin = origin_of(base_url)
     home = f"{origin[0]}://{urlsplit(base_url).netloc}/"
     queue, seen, failures = deque([home]), {home}, []
@@ -100,7 +114,7 @@ def run_checks(base_url, fetcher=legacy_fetch):
     return failures
 
 
-def main(argv, fetcher=legacy_fetch):
+def main(argv, fetcher=fetch):
     failures = run_checks(argv[0] if argv else "https://camdenstroh.com", fetcher)
     print("\n".join(f"FAIL {line}" for line in failures) or "PASS all live links work")
     return 1 if failures else 0
