@@ -105,7 +105,7 @@ def run_checks(base_url, fetcher=None):
         for href in parser.hrefs:
             try:
                 url = urldefrag(urljoin(final, href))[0]
-                scheme, same_origin = urlsplit(url).scheme, origin_of(url) == origin
+                scheme = origin_of(url)[0]  # origin_of reads .port, which rejects a malformed port
             except ValueError as error:
                 failures.append(f"{href!r} (linked from {page}) is not a valid URL: {error}")
                 continue
