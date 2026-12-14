@@ -82,6 +82,11 @@ class FetchTests(unittest.TestCase):
         status, location, ctype, body = self.fetch("https://outside.example/a.pdf", response)
         self.assertEqual((status, ctype, body), (200, "application/pdf", ""))
 
+    def test_a_short_html_body_is_an_error(self):
+        response = FakeResponse(200, {"Content-Type": "text/html", "Content-Length": "9"}, b"<a>")
+        with self.assertRaises(http.client.IncompleteRead):
+            self.fetch("https://outside.example/", response)
+
     def test_an_html_body_is_returned_as_text(self):
         response = FakeResponse(200, {"Content-Type": "text/html; charset=utf-8"}, b"<a>")
         self.assertEqual(self.fetch("https://outside.example/", response)[3], "<a>")
@@ -184,6 +189,13 @@ class LiveLinkTests(unittest.TestCase):
         self.assertIn(f"{BASE}/broken", failures[0])
         self.assertNotIn(f"{BASE}/missing", self.calls)
         self.assertNotIn(f"{BASE}/missing2", self.calls)
+
+    def test_a_malformed_href_is_reported_and_the_next_link_is_still_checked(self):
+        routes = {f"{BASE}/": page("http://[bad/", "/missing/")}
+        failures = self.run_links(routes)
+        self.assertEqual(len(failures), 2, failures)
+        self.assertIn("http://[bad/", failures[0])
+        self.assertIn(f"{BASE}/missing/", failures[1])
 
     def test_main_exit_code_follows_failures(self):
         good = fake({f"{BASE}/": page()}, [])
