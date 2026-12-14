@@ -115,6 +115,19 @@ class LiveLinkTests(unittest.TestCase):
         self.assertNotIn(f"{BASE}/out/child", self.calls)
         self.assertNotIn("http://camdenstroh.com/deeper", self.calls)
 
+    def test_content_type_decides_what_is_crawled(self):
+        routes = {
+            f"{BASE}/": page("/release.v2", "/plain", "/doc.html"),
+            f"{BASE}/release.v2": page("/broken"),
+            f"{BASE}/plain": (200, None, "text/plain", '<a href="/missing">x</a>'),
+            f"{BASE}/doc.html": (200, None, "application/pdf", '<a href="/missing2">x</a>'),
+        }
+        failures = self.run_links(routes)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn(f"{BASE}/broken", failures[0])
+        self.assertNotIn(f"{BASE}/missing", self.calls)
+        self.assertNotIn(f"{BASE}/missing2", self.calls)
+
     def test_main_exit_code_follows_failures(self):
         good = fake({f"{BASE}/": page()}, [])
         bad = fake({f"{BASE}/": page("/missing/")}, [])
