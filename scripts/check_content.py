@@ -66,9 +66,9 @@ def load(root):
                 raise ValueError(f"{slug}: missing or invalid media asset or poster")
         entry = dict(data, id=slug, order=order.index(slug), approved=True)
         if slug != software:
-            photos = [item for item in media if item["file"].endswith(".jpg")]
-            file = data.get("card_photo")
-            photo = next((item for item in photos if item["file"] == file), None) if file else next(iter(photos), None)
+            selected = data.get("card_photo")
+            photos = (item for item in media if item["file"].endswith(".jpg"))
+            photo = next((item for item in photos if not selected or item["file"] == selected), None)
             if photo is None:
                 raise ValueError(f"{slug}: card needs an approved photo")
             entry["cardPhoto"] = photo
