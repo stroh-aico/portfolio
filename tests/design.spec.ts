@@ -157,10 +157,8 @@ test('hero fills the first screen with a two by two photo grid', async ({ page }
       await page.goto('/');
 
       const hero = page.locator('section[data-testid="hero"]');
-      const photos = hero.locator('img');
-      const heading = hero.locator('h1');
-      await expect(photos).toHaveCount(4);
-      await expect(heading).toBeVisible();
+      await expect(hero.locator('img')).toHaveCount(4);
+      await expect(hero.locator('h1')).toBeVisible();
       await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
 
       const { heroBox, headingBox, photoBoxes, scrollY } = await hero.evaluate((section) => {
@@ -171,7 +169,7 @@ test('hero fills the first screen with a two by two photo grid', async ({ page }
         return {
           heroBox: box(section),
           headingBox: box(section.querySelector('h1')!),
-          photoBoxes: [...section.querySelectorAll('img')].map(box),
+          photoBoxes: Array.from(section.querySelectorAll('img'), box),
           scrollY: window.scrollY,
         };
       });
@@ -183,18 +181,19 @@ test('hero fills the first screen with a two by two photo grid', async ({ page }
       expect(headingBox.bottom).toBeLessThanOrEqual(heroBox.bottom);
 
       const tolerance = 1;
+      const halfWidth = width / 2;
       photoBoxes.sort((a, b) => a.top - b.top);
-      const rows = [photoBoxes.slice(0, 2), photoBoxes.slice(2)];
-      expect(rows[1][0].top - rows[0][1].top).toBeGreaterThan(tolerance);
-      for (const row of rows) {
-        row.sort((a, b) => a.left - b.left);
-        const [left, right] = row;
+      const topRow = photoBoxes.slice(0, 2);
+      const bottomRow = photoBoxes.slice(2);
+      expect(bottomRow[0].top - topRow[1].top).toBeGreaterThan(tolerance);
+      for (const row of [topRow, bottomRow]) {
+        const [left, right] = row.sort((a, b) => a.left - b.left);
         expect(Math.abs(left.top - right.top)).toBeLessThanOrEqual(tolerance);
         expect(Math.abs(left.left)).toBeLessThanOrEqual(tolerance);
-        expect(Math.abs(right.left - width / 2)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(right.left - halfWidth)).toBeLessThanOrEqual(tolerance);
         expect(Math.abs(right.right - width)).toBeLessThanOrEqual(tolerance);
         for (const photo of row) {
-          expect(Math.abs(photo.width - width / 2)).toBeLessThanOrEqual(tolerance);
+          expect(Math.abs(photo.width - halfWidth)).toBeLessThanOrEqual(tolerance);
           expect(photo.height).toBeGreaterThan(0);
         }
       }

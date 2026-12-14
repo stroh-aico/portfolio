@@ -34,11 +34,11 @@ test('origin filter: another port or a lookalike host is outside the preview ori
 test('the home page has one heading with the exact portfolio title', async ({ page }) => {
   await page.goto('/');
   const title = "Camden Stroh's Portfolio";
-  await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.locator('h1')).toHaveText(title);
+  const heading = page.locator('h1');
+  await expect(heading).toHaveCount(1);
+  await expect(heading).toHaveText(title);
   await expect(page).toHaveTitle(title);
-  const lang = await page.locator('html').getAttribute('lang');
-  expect(lang).toBeTruthy();
+  expect(await page.locator('html').getAttribute('lang')).toBeTruthy();
 });
 
 test('smoke: the build has pages to check', () => {

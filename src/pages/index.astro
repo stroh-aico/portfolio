@@ -43,12 +43,12 @@ const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, tit
 <Base title={pageTitle}>
   <section class="hero" data-testid="hero">
     <div class="hero-photos">
-      {heroPhotos.map((photo) => <img
-        src={photo.src}
-        srcset={photo.srcSet.attribute}
+      {heroPhotos.map(({ src, srcSet, attributes: { width, height } }) => <img
+        src={src}
+        srcset={srcSet.attribute}
         sizes="50vw"
-        width={photo.attributes.width}
-        height={photo.attributes.height}
+        width={width}
+        height={height}
         alt=""
       />)}
     </div>
@@ -106,8 +106,7 @@ const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, tit
 
   .hero-photos {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
   }
 
   .hero-photos img {
