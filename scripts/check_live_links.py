@@ -26,9 +26,8 @@ class Links(HTMLParser):
             self.hrefs.append(href)
 
 
-def is_html_path(path):
-    last = path.rsplit("/", 1)[-1]
-    return "." not in last or last.endswith((".html", ".htm"))
+def is_html(content_type):
+    return (content_type or "").split(";")[0].strip().lower() in ("text/html", "application/xhtml+xml")
 
 
 def legacy_fetch(url):
@@ -41,11 +40,11 @@ class RedirectError(Exception):
 
 
 def get(fetcher, url):
-    """Fetch url, following up to MAX_HOPS redirects; return (final url, status, body) of a real response."""
+    """Fetch url, following up to MAX_HOPS redirects; return (final url, status, content type, body) of a real response."""
     for _ in range(live_check.MAX_HOPS + 1):
-        status, location, _, body = fetcher(url)
+        status, location, ctype, body = fetcher(url)
         if status not in REDIRECTS:
-            return url, status, body
+            return url, status, ctype, body
         if not location:
             raise RedirectError(f"status {status} redirect without a Location header")
         url = urljoin(url, location)
@@ -68,21 +67,21 @@ def run_checks(base_url, fetcher=legacy_fetch):
         """Return the body of a good response; otherwise record the failure and return None."""
         where = f" (linked from {source})" if source else ""
         try:
-            final, status, body = get(fetcher, url)
+            final, status, ctype, body = get(fetcher, url)
         except (*live_check.ERRORS, RedirectError) as error:
             failures.append(f"{url}{where} could not be fetched: {error!r}")
             return None
         if (status >= 400) if source else (status != 200):  # a page must be 200; a link just not an error
             failures.append(f"{url}{where} returned status {status}")
             return None
-        return final, body
+        return final, ctype, body
 
     while queue:
         page = queue.popleft()
         fetched = fetch_ok(page)
-        if fetched is None or origin_of(fetched[0]) != origin:
-            continue  # a redirect that leaves the origin is checked, never crawled
-        final, body = fetched
+        if fetched is None or origin_of(fetched[0]) != origin or not is_html(fetched[1]):
+            continue  # a redirect off the origin, or a non-HTML response, is checked, never parsed
+        final, _, body = fetched
         parser = Links()
         parser.feed(body)
         for href in parser.hrefs:
@@ -91,7 +90,7 @@ def run_checks(base_url, fetcher=legacy_fetch):
             if parts.scheme not in ("http", "https") or url in seen:
                 continue
             seen.add(url)
-            if origin_of(url) == origin and is_html_path(parts.path):
+            if origin_of(url) == origin:
                 queue.append(url)
             else:
                 fetch_ok(url, page)
