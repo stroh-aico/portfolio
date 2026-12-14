@@ -18,8 +18,9 @@ test('menu: every built page has four ordered links with working fragment target
     const links = querySelectorAll(menus[0], 'a');
     expect(links.map((a) => [a.children.map(renderSync).join('').trim(), a.attributes.href]), route)
       .toEqual([['Projects', '/#projects'], ['Software', '/#software'], ['Resume', '/resume.pdf'], ['Contact', '#contact']]);
+    const pageUrl = new URL(route, 'https://portfolio.test');
     for (const link of links) {
-      const target = new URL(link.attributes.href, new URL(route, 'https://portfolio.test'));
+      const target = new URL(link.attributes.href, pageUrl);
       if (target.hash) {
         expect(pages.has(target.pathname), target.href).toBe(true);
         expect(querySelectorAll(pages.get(target.pathname), target.hash), target.href).toHaveLength(1);
