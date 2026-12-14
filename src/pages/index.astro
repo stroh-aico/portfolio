@@ -15,7 +15,7 @@ const heroPhotos = await Promise.all([
   'aquaponics/system-day.jpg',
   'iron-man-gauntlet/worn-lit.jpg',
   'neopixel-lightsaber/night-blue.jpg',
-].map(async (file) => getImage({
+].filter((file) => `../../public/images/${file}` in cardPhotos).map(async (file) => getImage({
   src: await cardPhotos[`../../public/images/${file}`](),
   format: 'jpeg',
   quality: 60,
