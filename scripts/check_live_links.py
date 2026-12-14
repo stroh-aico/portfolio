@@ -58,7 +58,7 @@ class RedirectError(Exception):
 
 
 def get(fetcher, url):
-    """Fetch url, following up to MAX_HOPS redirects; return (final url, status, content type, body) of a real response."""
+    """Follow up to MAX_HOPS redirects; return (final url, status, content type, body)."""
     for _ in range(live_check.MAX_HOPS + 1):
         status, location, ctype, body = fetcher(url)
         if status not in REDIRECTS:
@@ -82,7 +82,7 @@ def run_checks(base_url, fetcher=fetch):
     queue, seen, failures = deque([home]), {home}, []
 
     def fetch_ok(url, source=None):
-        """Return the body of a good response; otherwise record the failure and return None."""
+        """Return (final url, content type, body) of a good response; else record the failure, return None."""
         where = f" (linked from {source})" if source else ""
         try:
             final, status, ctype, body = get(fetcher, url)
