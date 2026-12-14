@@ -1,19 +1,83 @@
 ---
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 
 const approved = await getCollection('projects', ({ data }) => data.approved);
 const projects = approved.filter(({ id }) => id !== 'quant-ml-bot').sort((a, b) => a.data.order - b.data.order);
-const software = approved.find(({ id }) => id === 'quant-ml-bot')?.data;
+const software = approved.find(({ id }) => id === 'quant-ml-bot');
+const firstCardPhotoId = projects.find(({ data }) => data.cardPhoto)?.id;
+const cardPhotos = import.meta.glob<ImageMetadata>('../../public/images/**/*.jpg', { import: 'default' });
+const cards = await Promise.all(projects.map(async ({ id, data: { cardPhoto, title, summary } }) => ({
+  id,
+  title,
+  summary,
+  cardPhoto,
+  isFirstCardPhoto: id === firstCardPhotoId,
+  photo: cardPhoto && await getImage({
+    src: await cardPhotos[`../../public/images/${cardPhoto.file}`](),
+    format: 'jpeg',
+    quality: 70,
+    width: 480,
+    height: 360,
+    widths: [480, 720],
+    fit: 'cover',
+  }),
+})));
 ---
 
 <Base title="Camden Stroh">
   <h1>Camden Stroh, mechanical engineering</h1>
   <h2 id="projects">Engineering projects</h2>
-  <ul>{projects.map(({ id, data }) => <li><a href={`/projects/${id}/`}>{data.title}</a></li>)}</ul>
+  <div class="cards">
+    {cards.map(({ id, title, summary, cardPhoto, isFirstCardPhoto, photo }) => <article>
+      {photo && cardPhoto && <img
+        src={`/images/${cardPhoto.file}`}
+        srcset={photo.srcSet.attribute}
+        sizes="(min-width: 60rem) 25vw, 100vw"
+        alt={cardPhoto.alt}
+        width={photo.attributes.width}
+        height={photo.attributes.height}
+        loading={isFirstCardPhoto ? undefined : 'lazy'}
+        decoding={isFirstCardPhoto ? undefined : 'async'}
+        fetchpriority={isFirstCardPhoto ? 'high' : undefined}
+      />}
+      <h3><a href={`/projects/${id}/`}>{title}</a></h3>
+      <p>{summary}</p>
+    </article>)}
+  </div>
   {software && <section id="software">
     <h2>Software</h2>
-    <h3><a href={software.link}>{software.title}</a></h3>
-    <p>{software.problem}</p><p>{software.role}</p><p>{software.tools}</p><p>{software.result}</p>
+    <article>
+      <h3><a href={`/projects/${software.id}/`}>{software.data.title}</a></h3>
+      <p>{software.data.summary}</p>
+    </article>
   </section>}
 </Base>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-md);
+  }
+
+  article {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-md);
+  }
+
+  article img {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  article h3, article p { margin: var(--space-sm) 0 0; }
+</style>

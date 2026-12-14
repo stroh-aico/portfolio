@@ -1,5 +1,7 @@
 ---
 title: Custom NeoPixel Lightsaber
+summary: My first engineering project: a custom lightsaber with 288 LEDs that I designed, built and programmed solo.
+card_photo: neopixel-lightsaber/night-blue.jpg
 problem: My first engineering project: build a movie-realistic custom NeoPixel lightsaber, working across 3D printing, electronics, soldering, programming, microcontrollers, assembly and testing. The hardest challenge by far was fitting all of the electronics inside a hilt with a 1.6 inch inner diameter. It took almost 4 iterations of the hilt design, trying different wall thicknesses and ways of fitting everything inside, including bundling the wires. The final hilt balances strength with a relatively open inside.
 role: Entirely solo. I designed the hilt in SolidWorks and 3D printed it on my home 3D printer, built and soldered the electronics, and programmed the lights in the Arduino IDE. I sized the tolerances so the blade slides into the hilt as a friction fit and stays in no matter how hard you swing it.
 tools: SolidWorks, 3D printing, Arduino Nano, Arduino IDE, 5 V boost converter, 18650 battery, two 144-LED WS2818 strips, motion sensor, two switches, resistors, capacitors, soldering.

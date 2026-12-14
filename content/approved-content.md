@@ -6,6 +6,8 @@ Media paths are relative to `_clean/` (the metadata-free copies; publish only th
 
 title: The Iron Titan: Combat Beetle Bot
 
+summary: A sub-3-pound combat robot my team of 3 built, which set the class speed-and-agility record.
+
 problem: A class project for ME 2505 in my sophomore year of mechanical engineering: design, build and test a combat robot under 3 pounds to compete against other teams in speed, agility, acceleration, push and combat tests. Our goal was a robot that was quick, agile and very easy to maneuver. The hardest challenge was fitting everything inside a 3D printed chassis while staying under the weight limit, with relatively heavy batteries and motors. We were strategic about materials, infill, wall loops and other print settings, and careful about wheel thickness and how to protect the wheels.
 
 role: Project lead on a team of 3. I designed the chassis, wheels, motor assemblies and other parts in SolidWorks and 3D printed them in PLA, using melted-in heat inserts for stronger joints so parts stayed serviceable and replaceable. My two teammates handled the sheet metal protection, wheel protection and wheel grip, and machined the metal parts.
@@ -50,6 +52,8 @@ approved: yes
 
 title: Aquaponics System with Health Monitoring
 
+summary: Basil growing above a fish tank, watched over by sensors, lights and a website I built.
+
 problem: A personal project: grow basil above a fish tank (4 minnows, 4 basil plants, two per pot) and keep an eye on the health of the ecosystem. A Raspberry Pi and an ESP32 read the sensors and camera, run a small rules-based AI model, and send updates to a website I made, with daily suggestions on how to keep optimizing the ecosystem. LED lights, added later, show colors for the system's health and change with the time of day. The hardest challenge was the Raspberry Pi Zero 2 W, which kept changing its IP address and slipping off the network. After a lot of troubleshooting, a fixed IP address made it stable.
 
 role: My own project. I designed the plant pots, electronics box, sensor holders and supply holder in SolidWorks and printed them at home, and designed and soldered the electronics harness from scratch. I built the firmware, the rules-based AI model, the tracking website and the backend with Claude Code and Codex.
@@ -81,6 +85,8 @@ approved: yes
 ## iron-man-gauntlet
 
 title: Iron Man Gauntlet Prop
+
+summary: A wearable red and gold gauntlet with lights that react to motion and darkness.
 
 problem: A personal project: build a movie-realistic Iron Man gauntlet prop with working lights. The hardest challenge was getting all of the pieces to snap into place, since all of the joints are purely friction fit. It took changing the scale and tolerances, and I reprinted 2 iterations of the gauntlet before it was sized correctly. Fitting all of the pieces on one build plate, so they were all at the same scale, took planning.
 
@@ -114,6 +120,8 @@ approved: yes
 ## neopixel-lightsaber
 
 title: Custom NeoPixel Lightsaber
+
+summary: My first engineering project: a custom lightsaber with 288 LEDs that I designed, built and programmed solo.
 
 problem: My first engineering project: build a movie-realistic custom NeoPixel lightsaber, working across 3D printing, electronics, soldering, programming, microcontrollers, assembly and testing. The hardest challenge by far was fitting all of the electronics inside a hilt with a 1.6 inch inner diameter. It took almost 4 iterations of the hilt design, trying different wall thicknesses and ways of fitting everything inside, including bundling the wires. The final hilt balances strength with a relatively open inside.
 
@@ -150,6 +158,8 @@ approved: yes
 ### quant-ml-bot
 
 title: Quant ML Bot
+
+summary: A trading research system built to catch backtest mistakes before they touch money.
 
 link: https://github.com/cstroh01/Quant-ML-Bot
 

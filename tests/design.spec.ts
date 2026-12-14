@@ -31,7 +31,8 @@ test('menu: every built page has four ordered links with working fragment target
 
 // sha256 prefix of each page's whitespace-normalized body text, including the shared menu.
 const textHashes: Record<string, string> = {
-  '/': 'e173a4f63e26ddcf',
+  '/': 'db7e91ab5946c8e8',
+  '/projects/quant-ml-bot/': '2eab6499c61e4483',
   '/projects/aquaponics/': '37a144a07c8da25e',
   '/projects/combat-beetle-bot/': 'b362795c8bac525f',
   '/projects/iron-man-gauntlet/': '838d1ac8a9b6013d',
@@ -175,3 +176,58 @@ for (const [route, hash] of Object.entries(textHashes)) {
     expect(createHash('sha256').update(text).digest('hex').slice(0, 16)).toBe(hash);
   });
 }
+
+const cardCases = [
+  ['combat-beetle-bot', 'A sub-3-pound combat robot my team of 3 built, which set the class speed-and-agility record.', 'assembled-wedge.jpg'],
+  ['aquaponics', 'Basil growing above a fish tank, watched over by sensors, lights and a website I built.', 'system-day.jpg'],
+  ['iron-man-gauntlet', 'A wearable red and gold gauntlet with lights that react to motion and darkness.', 'worn-lit.jpg'],
+  ['neopixel-lightsaber', 'My first engineering project: a custom lightsaber with 288 LEDs that I designed, built and programmed solo.', 'night-blue.jpg'],
+  ['quant-ml-bot', 'A trading research system built to catch backtest mistakes before they touch money.', ''],
+];
+
+function approvedField(slug: string, key: string) {
+  const source = readFileSync('content/approved-content.md', 'utf8');
+  const section = source.split(new RegExp('^#{2,3} ' + slug + '\\s*$', 'm'))[1].split(/^##? /m)[0];
+  const match = section.match(new RegExp('^' + key + ': (.+)$', 'm'));
+  if (!match) throw new Error('Missing approved ' + key + ' for ' + slug);
+  return match[1].trim();
+}
+
+test('home project cards show approved summaries and engineering photos', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  const cards = page.locator('main article');
+  await expect(cards).toHaveCount(5);
+  let bottom = 0;
+  for (const [index, [slug, summary, photo]] of cardCases.entries()) {
+    const card = cards.nth(index);
+    const link = card.getByRole('link', { name: approvedField(slug, 'title'), exact: true });
+    await expect(link).toHaveAttribute('href', '/projects/' + slug + '/');
+    await expect(card.locator('p')).toHaveText(summary);
+    const image = card.getByRole('img');
+    await expect(card.locator('img')).toHaveCount(photo ? 1 : 0);
+    if (photo) {
+      await expect(image).toHaveAttribute('src', '/images/' + slug + '/' + photo);
+      await expect(image).toHaveAccessibleName(/.+/);
+    } else {
+      await expect(page.locator('#software article')).toContainText(summary);
+    }
+    const box = await card.boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(bottom);
+    bottom = box!.y + box!.height;
+  }
+});
+
+test('Quant has an approved project page and no home page problem text', async ({ page }) => {
+  const slug = 'quant-ml-bot';
+  const response = await page.goto('/projects/' + slug + '/');
+  expect(response?.status()).toBe(200);
+  const main = page.getByRole('main');
+  for (const field of ['problem', 'role', 'tools', 'result']) {
+    await expect(main.getByText(approvedField(slug, field), { exact: true })).toBeVisible();
+  }
+  await expect(main.locator('a[href="https://github.com/cstroh01/Quant-ML-Bot"]')).toBeVisible();
+  await expect(main.locator('img, video')).toHaveCount(0);
+  await page.goto('/');
+  await expect(main).not.toContainText(approvedField(slug, 'problem'));
+});
