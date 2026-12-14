@@ -1,0 +1,48 @@
+name: daily-live-check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  daily-live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Live check
+        id: live
+        continue-on-error: true
+        run: python scripts/live_check.py
+      - name: Live link check
+        id: links
+        continue-on-error: true
+        run: python scripts/check_live_links.py
+      - name: Open issue on failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE_OUTCOME: ${{ steps.live.outcome }}
+          LINKS_OUTCOME: ${{ steps.links.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          failed=""
+          [ "$LIVE_OUTCOME" = "success" ] || failed="$failed scripts/live_check.py"
+          [ "$LINKS_OUTCOME" = "success" ] || failed="$failed scripts/check_live_links.py"
+          [ -n "$failed" ] || exit 0
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Daily production check failed" \
+            --body "Failed check(s):$failed. Failing URLs and errors are in the run log: $RUN_URL"
+      - name: Fail the run
+        if: steps.live.outcome != 'success' || steps.links.outcome != 'success'
+        run: exit 1
