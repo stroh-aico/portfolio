@@ -113,6 +113,13 @@ class DailyLiveCheck(unittest.TestCase):
         self.assertTrue(all(i >= 0 for i in order) and order == sorted(order), order)
         self.assertEqual(self.workflow.count("continue-on-error: true"), 2)
 
+    def test_final_step_fails_the_run_when_either_check_failed(self):
+        match = re.search(r"- name: Fail the run\n((?:        .*\n?)+)", self.workflow)
+        self.assertIsNotNone(match, "no 'Fail the run' step")
+        self.assertRegex(match.group(1), r"(?m)^        if: steps\.live\.outcome != 'success' \|\| steps\.links\.outcome != 'success'$")
+        self.assertRegex(match.group(1), r"(?m)^        run: exit 1$")
+        self.assertTrue(self.workflow.rstrip().endswith(match.group(0).rstrip()), "the failing step must be last")
+
     def run_report(self, live: str, links: str):
         bash = shutil.which("bash")
         if bash is None:
