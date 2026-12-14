@@ -81,6 +81,18 @@ class LiveLinkTests(unittest.TestCase):
         }
         self.assertEqual(self.run_links(routes), [])
 
+    def test_redirects_that_never_reach_a_working_page_fail(self):
+        routes = {
+            f"{BASE}/": page("https://loop.example/", "/loop.pdf", "/nolocation", "/mail"),
+            "https://loop.example/": (302, "https://loop.example/", "text/html", ""),
+            f"{BASE}/loop.pdf": (302, "/loop.pdf", "application/pdf", ""),
+            f"{BASE}/nolocation": (302, None, "text/html", ""),
+            f"{BASE}/mail": (302, "mailto:a@b.c", "text/html", ""),
+        }
+        failures = self.run_links(routes)
+        self.assertEqual(len(failures), 4, failures)
+        self.assertNotIn("mailto:a@b.c", self.calls)
+
     def test_main_exit_code_follows_failures(self):
         good = fake({f"{BASE}/": page()}, [])
         bad = fake({f"{BASE}/": page("/missing/")}, [])
