@@ -250,6 +250,33 @@ class LiveLinkTests(unittest.TestCase):
         self.assertEqual(len(failures), 1, failures)
         self.assertIn(f"{BASE}/returned/missing", failures[0])
 
+    def test_an_external_redirect_back_to_the_site_crawls_the_page_it_landed_on(self):
+        landings = [page("/returned/missing"), page()]
+        routes = {f"{BASE}/": page("https://outside.example/"),
+                  "https://outside.example/": (302, f"{BASE}/returned/", "text/html", "")}
+
+        def fetch(url):
+            self.calls.append(url)
+            return landings.pop(0) if url == f"{BASE}/returned/" else fake(routes, [])(url)
+
+        failures = self.tool.run_checks(BASE, fetch)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn(f"{BASE}/returned/missing", failures[0])
+        self.assertEqual(self.calls.count(f"{BASE}/returned/"), 1)
+
+    def test_terminal_responses_that_cannot_validate_a_link_fail(self):
+        for status in (101, 206, 300, 304, 305, 306):
+            routes = {f"{BASE}/": page("/direct", "/moved", "https://outside.example/x", "/off"),
+                      f"{BASE}/direct": (status, None, "text/html", ""),
+                      f"{BASE}/moved": (301, "/landing", "text/html", ""),
+                      f"{BASE}/landing": (status, None, "text/html", ""),
+                      "https://outside.example/x": (status, None, "text/html", ""),
+                      f"{BASE}/off": (302, "https://outside.example/y", "text/html", ""),
+                      "https://outside.example/y": (status, None, "text/html", "")}
+            failures = self.run_links(routes)
+            self.assertEqual(len(failures), 4, (status, failures))
+            self.assertTrue(all(str(status) in line for line in failures), failures)
+
     def test_a_204_link_is_not_a_failure_but_the_home_page_must_be_200(self):
         routes = {f"{BASE}/": page("/empty.pdf", "/empty", "https://outside.example/ok"),
                   f"{BASE}/empty.pdf": (204, None, "application/pdf", ""),
