@@ -44,15 +44,24 @@ def run_checks(base_url, fetcher=live_check.fetch):
     origin = urlsplit(base_url)
     home = f"{origin.scheme}://{origin.netloc}/"
     queue, seen, failures = [home], {home}, []
+
+    def fetch_ok(url, source=None):
+        """Return the body of a good response; otherwise record the failure and return None."""
+        where = f" (linked from {source})" if source else ""
+        try:
+            status, body = get(fetcher, url)
+        except live_check.ERRORS as error:
+            failures.append(f"{url}{where} could not be fetched: {error!r}")
+            return None
+        if status != 200 and not (source and status < 400):
+            failures.append(f"{url}{where} returned status {status}")
+            return None
+        return body
+
     while queue:
         page = queue.pop(0)
-        try:
-            status, body = get(fetcher, page)
-        except live_check.ERRORS as error:
-            failures.append(f"{page} could not be fetched: {error!r}")
-            continue
-        if status != 200:
-            failures.append(f"{page} returned status {status}")
+        body = fetch_ok(page)
+        if body is None:
             continue
         parser = Links()
         parser.feed(body)
@@ -64,14 +73,8 @@ def run_checks(base_url, fetcher=live_check.fetch):
             seen.add(url)
             if parts.netloc == origin.netloc and is_html_path(parts.path):
                 queue.append(url)
-                continue
-            try:
-                status, _ = get(fetcher, url)
-            except live_check.ERRORS as error:
-                failures.append(f"{url} (linked from {page}) could not be fetched: {error!r}")
-                continue
-            if status >= 400:
-                failures.append(f"{url} (linked from {page}) returned status {status}")
+            else:
+                fetch_ok(url, page)
     return failures
 
 
