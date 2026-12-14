@@ -76,6 +76,6 @@ for (const route of routes) {
 test('missing URL: 404 status with the custom page and a link home', async ({ page }) => {
   const response = await page.goto('/__portfolio-missing-page__');
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
   await expect(page.locator('main a[href="/"]')).toBeVisible();
 });
