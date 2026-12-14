@@ -35,6 +35,9 @@ def legacy_fetch(url):
     return status, location, "text/html", body
 
 
+fetch = legacy_fetch  # replaced by a port-aware fetch in the next commit
+
+
 class RedirectError(Exception):
     pass
 

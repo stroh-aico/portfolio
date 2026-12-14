@@ -1,6 +1,7 @@
 import http.client
 import importlib.util
 import unittest
+from unittest import mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_live_links.py"
@@ -28,6 +29,62 @@ def fake(routes, calls):
         return answer
 
     return fetch
+
+
+class FakeResponse:
+    def __init__(self, status, headers, body=b""):
+        self.status, self.headers, self.body = status, headers, body
+
+    def getheader(self, name, default=None):
+        return self.headers.get(name, default)
+
+    def read(self, amount=None):
+        if self.status == 200 and not self.getheader("Content-Type", "").startswith("text/html"):
+            raise AssertionError("a non-HTML body must not be downloaded")
+        return self.body[:amount]
+
+
+def fake_connection(response, made):
+    class Connection:
+        def __init__(self, host, port=None, timeout=None):
+            made.append((host, port))
+
+        def request(self, method, path, headers=None):
+            made.append((method, path))
+
+        def getresponse(self):
+            return response
+
+        def close(self):
+            pass
+
+    return Connection
+
+
+class FetchTests(unittest.TestCase):
+    def setUp(self):
+        self.tool = load()
+        self.made = []
+
+    def fetch(self, url, response):
+        connection = fake_connection(response, self.made)
+        with mock.patch.object(http.client, "HTTPSConnection", connection), \
+                mock.patch.object(http.client, "HTTPConnection", connection):
+            return self.tool.fetch(url)
+
+    def test_the_url_port_is_used(self):
+        self.fetch("https://outside.example:8443/file?q=1", FakeResponse(200, {"Content-Type": "text/html"}, b"hi"))
+        self.assertEqual(self.made[0], ("outside.example", 8443))
+        self.assertEqual(self.made[1], ("GET", "/file?q=1"))
+
+    def test_a_large_pdf_is_healthy_and_its_body_is_not_downloaded(self):
+        response = FakeResponse(200, {"Content-Type": "application/pdf", "Content-Length": "1000001"})
+        status, location, ctype, body = self.fetch("https://outside.example/a.pdf", response)
+        self.assertEqual((status, ctype, body), (200, "application/pdf", ""))
+
+    def test_an_html_body_is_returned_as_text(self):
+        response = FakeResponse(200, {"Content-Type": "text/html; charset=utf-8"}, b"<a>")
+        self.assertEqual(self.fetch("https://outside.example/", response)[3], "<a>")
 
 
 class LiveLinkTests(unittest.TestCase):
