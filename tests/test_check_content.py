@@ -9,6 +9,7 @@ from uuid import uuid4
 
 CHECKER = Path(__file__).resolve().parents[1] / "scripts/check_content.py"
 PROJECT = """title: Test project
+summary: Approved project summary.
 problem: Test problem
 role: Test role
 tools: Test tools
@@ -23,7 +24,7 @@ approved: true
 
 
 class CheckContentTests(unittest.TestCase):
-    def check(self, project):
+    def check(self, project, approved=None):
         root = Path(gettempdir()) / f"portfolio-content-{uuid4()}"
         root.mkdir()
         self.addCleanup(shutil.rmtree, root)
@@ -31,8 +32,9 @@ class CheckContentTests(unittest.TestCase):
         projects.mkdir(parents=True)
         (projects / "fixture.md").write_text(f"---\n{project}---\n", encoding="utf-8")
         (root / "content").mkdir()
+        source = approved if approved is not None else project
         (root / "content/approved-content.md").write_text(
-            f"## fixture\n\n{project.replace('approved: true', 'approved: yes')}",
+            f"## fixture\n\n{source.replace('approved: true', 'approved: yes')}",
             encoding="utf-8",
         )
         images = root / "public/images"
@@ -41,6 +43,12 @@ class CheckContentTests(unittest.TestCase):
         return subprocess.run(
             [sys.executable, str(CHECKER), str(root)], capture_output=True, text=True
         )
+
+    def test_changed_project_summary_fails_content_check(self):
+        changed = PROJECT.replace("Approved project summary.", "Different summary.")
+        result = self.check(changed, approved=PROJECT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("differs from approved-content.md", result.stderr)
 
     def test_result_number_needs_named_evidence_or_self_report(self):
         result = self.check(PROJECT.replace("self_reported: true\n", ""))
