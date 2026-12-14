@@ -7,6 +7,8 @@ interface Props {
   title: string;
 }
 const { title } = Astro.props;
+const { pathname } = Astro.url;
+const canonical = /^\/404(\.html|\/)?$/.test(pathname) ? undefined : new URL(pathname, Astro.site).href;
 ---
 
 <!doctype html>
@@ -15,6 +17,7 @@ const { title } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
+    {canonical && <link rel="canonical" href={canonical} />}
   </head>
   <body>
     <Nav />
