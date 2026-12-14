@@ -16,13 +16,13 @@ def load():
 
 
 def page(*links):
-    return (200, None, "<html><body>" + "".join(f'<a href="{link}">x</a>' for link in links) + "</body></html>")
+    return (200, None, "text/html", "<html><body>" + "".join(f'<a href="{link}">x</a>' for link in links) + "</body></html>")
 
 
 def fake(routes, calls):
     def fetch(url):
         calls.append(url)
-        answer = routes.get(url, (404, None, "Not found"))
+        answer = routes.get(url, (404, None, "text/html", "Not found"))
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -58,7 +58,7 @@ class LiveLinkTests(unittest.TestCase):
     def test_broken_external_link_fails_and_fetch_errors_are_named(self):
         routes = {
             f"{BASE}/": page("https://gone.example/", "https://down.example/"),
-            "https://gone.example/": (410, None, ""),
+            "https://gone.example/": (410, None, "text/html", ""),
             "https://down.example/": http.client.HTTPException("boom"),
         }
         failures = self.run_links(routes)
@@ -76,7 +76,7 @@ class LiveLinkTests(unittest.TestCase):
     def test_redirects_are_followed_to_a_good_page(self):
         routes = {
             f"{BASE}/": page("/old/"),
-            f"{BASE}/old/": (301, "/new/", ""),
+            f"{BASE}/old/": (301, "/new/", "text/html", ""),
             f"{BASE}/new/": page(),
         }
         self.assertEqual(self.run_links(routes), [])

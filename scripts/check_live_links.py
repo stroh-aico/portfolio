@@ -31,17 +31,22 @@ def is_html_path(path):
     return "." not in last or last.endswith((".html", ".htm"))
 
 
+def legacy_fetch(url):
+    status, location, body = live_check.fetch(url)
+    return status, location, "text/html", body
+
+
 def get(fetcher, url):
     """Fetch url, following up to MAX_HOPS redirects; return (status, body)."""
     for _ in range(live_check.MAX_HOPS + 1):
-        status, location, body = fetcher(url)
+        status, location, _, body = fetcher(url)
         if status not in REDIRECTS or not location:
             return status, body
         url = urljoin(url, location)
     return status, body
 
 
-def run_checks(base_url, fetcher=live_check.fetch):
+def run_checks(base_url, fetcher=legacy_fetch):
     origin = urlsplit(base_url)
     home = f"{origin.scheme}://{origin.netloc}/"
     queue, seen, failures = deque([home]), {home}, []
@@ -79,7 +84,7 @@ def run_checks(base_url, fetcher=live_check.fetch):
     return failures
 
 
-def main(argv, fetcher=live_check.fetch):
+def main(argv, fetcher=legacy_fetch):
     failures = run_checks(argv[0] if argv else "https://camdenstroh.com", fetcher)
     print("\n".join(f"FAIL {line}" for line in failures) or "PASS all live links work")
     return 1 if failures else 0
