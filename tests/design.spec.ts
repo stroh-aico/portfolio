@@ -31,7 +31,7 @@ test('menu: every built page has four ordered links with working fragment target
 
 // sha256 prefix of each page's whitespace-normalized body text, including the shared menu.
 const textHashes: Record<string, string> = {
-  '/': 'db7e91ab5946c8e8',
+  '/': 'c2d99968a3ff1db7',
   '/projects/quant-ml-bot/': '2eab6499c61e4483',
   '/projects/aquaponics/': '37a144a07c8da25e',
   '/projects/combat-beetle-bot/': 'b362795c8bac525f',
@@ -147,6 +147,58 @@ test('wide screens use at least 1400px while project paragraphs fit within 80ch'
       });
       expect(fits, route).toBe(true);
     }
+  }
+});
+
+test('hero fills the first screen with a two by two photo grid', async ({ page }) => {
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 360, height: 740 }]) {
+    const { width, height } = viewport;
+    await test.step(`${width}x${height}`, async () => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+
+      const hero = page.locator('section[data-testid="hero"]');
+      await expect(hero.locator('img')).toHaveCount(4);
+      await expect(hero.locator('h1')).toBeVisible();
+      await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+
+      const { heroBox, headingBox, photoBoxes, scrollY } = await hero.evaluate((section) => {
+        const box = (element: Element) => {
+          const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+          return { left, right, top, bottom, width, height };
+        };
+        return {
+          heroBox: box(section),
+          headingBox: box(section.querySelector('h1')!),
+          photoBoxes: Array.from(section.querySelectorAll('img'), box),
+          scrollY: window.scrollY,
+        };
+      });
+      expect(scrollY).toBe(0);
+      expect(heroBox.bottom).toBeGreaterThanOrEqual(height);
+      expect(headingBox.left).toBeGreaterThanOrEqual(heroBox.left);
+      expect(headingBox.right).toBeLessThanOrEqual(heroBox.right);
+      expect(headingBox.top).toBeGreaterThanOrEqual(heroBox.top);
+      expect(headingBox.bottom).toBeLessThanOrEqual(heroBox.bottom);
+
+      const tolerance = 1;
+      const halfWidth = width / 2;
+      photoBoxes.sort((a, b) => a.top - b.top);
+      const topRow = photoBoxes.slice(0, 2);
+      const bottomRow = photoBoxes.slice(2);
+      expect(bottomRow[0].top - topRow[1].top).toBeGreaterThan(tolerance);
+      for (const row of [topRow, bottomRow]) {
+        const [left, right] = row.sort((a, b) => a.left - b.left);
+        expect(Math.abs(left.top - right.top)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(left.left)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(right.left - halfWidth)).toBeLessThanOrEqual(tolerance);
+        expect(Math.abs(right.right - width)).toBeLessThanOrEqual(tolerance);
+        for (const photo of row) {
+          expect(Math.abs(photo.width - halfWidth)).toBeLessThanOrEqual(tolerance);
+          expect(photo.height).toBeGreaterThan(0);
+        }
+      }
+    });
   }
 });
 
