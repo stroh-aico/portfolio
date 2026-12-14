@@ -1,0 +1,92 @@
+import http.client
+import importlib.util
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_live_links.py"
+BASE = "https://camdenstroh.com"
+
+
+def load():
+    assert SCRIPT.is_file(), f"{SCRIPT} does not exist yet"
+    spec = importlib.util.spec_from_file_location("check_live_links", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def page(*links):
+    return (200, None, "<html><body>" + "".join(f'<a href="{link}">x</a>' for link in links) + "</body></html>")
+
+
+def fake(routes, calls):
+    def fetch(url):
+        calls.append(url)
+        answer = routes.get(url, (404, None, "Not found"))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    return fetch
+
+
+class LiveLinkTests(unittest.TestCase):
+    def setUp(self):
+        self.tool = load()
+        self.calls = []
+
+    def run_links(self, routes):
+        return self.tool.run_checks(BASE, fake(routes, self.calls))
+
+    def test_healthy_site_passes_and_external_pages_are_not_crawled(self):
+        routes = {
+            f"{BASE}/": page("/about/", "https://other.example/x", "mailto:a@b.c", "#top", "/about/#team"),
+            f"{BASE}/about/": page("/", "https://other.example/x"),
+            "https://other.example/x": page("https://deeper.example/"),
+        }
+        self.assertEqual(self.run_links(routes), [])
+        self.assertNotIn("https://deeper.example/", self.calls)
+        self.assertEqual(self.calls.count("https://other.example/x"), 1)
+        self.assertEqual(self.calls.count(f"{BASE}/about/"), 1)
+
+    def test_broken_same_origin_link_fails_with_url_and_status(self):
+        failures = self.run_links({f"{BASE}/": page("/missing/")})
+        self.assertEqual(len(failures), 1)
+        self.assertIn(f"{BASE}/missing/", failures[0])
+        self.assertIn("404", failures[0])
+
+    def test_broken_external_link_fails_and_fetch_errors_are_named(self):
+        routes = {
+            f"{BASE}/": page("https://gone.example/", "https://down.example/"),
+            "https://gone.example/": (410, None, ""),
+            "https://down.example/": http.client.HTTPException("boom"),
+        }
+        failures = self.run_links(routes)
+        self.assertEqual(len(failures), 2)
+        self.assertIn("https://gone.example/", failures[0])
+        self.assertIn("410", failures[0])
+        self.assertIn("https://down.example/", failures[1])
+        self.assertIn("boom", failures[1])
+
+    def test_unreachable_home_page_fails(self):
+        failures = self.run_links({f"{BASE}/": OSError("refused")})
+        self.assertEqual(len(failures), 1)
+        self.assertIn("refused", failures[0])
+
+    def test_redirects_are_followed_to_a_good_page(self):
+        routes = {
+            f"{BASE}/": page("/old/"),
+            f"{BASE}/old/": (301, "/new/", ""),
+            f"{BASE}/new/": page(),
+        }
+        self.assertEqual(self.run_links(routes), [])
+
+    def test_main_exit_code_follows_failures(self):
+        good = fake({f"{BASE}/": page()}, [])
+        bad = fake({f"{BASE}/": page("/missing/")}, [])
+        self.assertEqual(self.tool.main([], good), 0)
+        self.assertEqual(self.tool.main([], bad), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

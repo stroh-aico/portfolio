@@ -1,7 +1,9 @@
 """Policy tests for the site checks: python -m unittest discover -s tests -p "test_*.py"."""
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -76,6 +78,70 @@ class WorkflowPolicy(unittest.TestCase):
         scripts = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["scripts"]
         for name in ("check:smoke", "check:a11y", "check:links", "check:lighthouse"):
             self.assertIn(f"npm run {name}", scripts["check:all"])
+
+
+class DailyLiveCheck(unittest.TestCase):
+    path = ROOT / ".github" / "workflows" / "daily-live-check.yml"
+
+    @property
+    def workflow(self) -> str:
+        self.assertTrue(self.path.is_file(), f"{self.path} does not exist yet")
+        return self.path.read_text(encoding="utf-8")
+
+    def report_script(self) -> str:
+        match = re.search(r"- name: Open issue on failure\n(?:      .*\n)*?        run: \|\n((?:          .*\n|\n)+)", self.workflow)
+        self.assertIsNotNone(match, "no 'Open issue on failure' run step")
+        return re.sub(r"(?m)^          ", "", match.group(1))
+
+    def test_runs_daily_on_a_schedule_with_scoped_permissions(self):
+        self.assertRegex(self.workflow, r"(?m)^  schedule:\n    - cron: \"\d+ \d+ \* \* \*\"$")
+        self.assertRegex(self.workflow, r"(?m)^permissions:\n  contents: read\n(?!  )")
+        self.assertRegex(self.workflow, r"(?m)^    permissions:\n      contents: read\n      issues: write\n(?!      )")
+        self.assertNotIn("secrets.", self.workflow)
+        self.assertNotIn("pull_request", self.workflow)
+
+    def test_actions_are_pinned_and_credentials_not_persisted(self):
+        uses = re.findall(r"uses: (\S+)", self.workflow)
+        self.assertTrue(uses)
+        for ref in uses:
+            self.assertRegex(ref, r"@[0-9a-f]{40}$")
+        self.assertEqual(self.workflow.count("persist-credentials: false"), self.workflow.count("actions/checkout@"))
+
+    def test_runs_both_checks_then_reports_and_keeps_the_run_failed(self):
+        order = [self.workflow.find(text) for text in (
+            "python scripts/live_check.py", "python scripts/check_live_links.py", "Open issue on failure", "Fail the run")]
+        self.assertTrue(all(i >= 0 for i in order) and order == sorted(order), order)
+        self.assertEqual(self.workflow.count("continue-on-error: true"), 2)
+
+    def run_report(self, live: str, links: str):
+        bash = shutil.which("bash")
+        if bash is None:
+            self.fail("bash is required to exercise the issue step")
+        stub = 'gh() { printf "%s\\n" "$@" > "$STUB_OUT"; }\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "gh-args.txt"
+            env = {**os.environ, "STUB_OUT": out.as_posix(), "LIVE_OUTCOME": live, "LINKS_OUTCOME": links,
+                   "RUN_URL": "https://github.com/o/r/actions/runs/7", "GITHUB_REPOSITORY": "o/r"}
+            result = subprocess.run([bash, "-c", stub + self.report_script()], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return out.read_text(encoding="utf-8") if out.exists() else None
+
+    def test_success_opens_no_issue(self):
+        self.assertIsNone(self.run_report("success", "success"))
+
+    def test_live_failure_opens_issue_naming_check_and_run(self):
+        args = self.run_report("failure", "success")
+        self.assertIn("issue\ncreate", args)
+        self.assertIn("live_check.py", args)
+        self.assertNotIn("check_live_links.py", args)
+        self.assertIn("https://github.com/o/r/actions/runs/7", args)
+
+    def test_link_failure_opens_issue_naming_check_and_run(self):
+        args = self.run_report("success", "failure")
+        self.assertIn("issue\ncreate", args)
+        self.assertIn("check_live_links.py", args)
+        self.assertNotIn("live_check.py", args)
+        self.assertIn("https://github.com/o/r/actions/runs/7", args)
 
 
 class LighthouseThresholds(unittest.TestCase):
