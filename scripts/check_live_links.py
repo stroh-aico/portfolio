@@ -4,6 +4,7 @@ Crawls same-origin HTML pages reachable from `/`; external destinations are fetc
 """
 
 import sys
+from collections import deque
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urldefrag, urljoin, urlsplit
@@ -43,7 +44,7 @@ def get(fetcher, url):
 def run_checks(base_url, fetcher=live_check.fetch):
     origin = urlsplit(base_url)
     home = f"{origin.scheme}://{origin.netloc}/"
-    queue, seen, failures = [home], {home}, []
+    queue, seen, failures = deque([home]), {home}, []
 
     def fetch_ok(url, source=None):
         """Return the body of a good response; otherwise record the failure and return None."""
@@ -53,13 +54,13 @@ def run_checks(base_url, fetcher=live_check.fetch):
         except live_check.ERRORS as error:
             failures.append(f"{url}{where} could not be fetched: {error!r}")
             return None
-        if status != 200 and not (source and status < 400):
+        if (status >= 400) if source else (status != 200):  # a page must be 200; a link just not an error
             failures.append(f"{url}{where} returned status {status}")
             return None
         return body
 
     while queue:
-        page = queue.pop(0)
+        page = queue.popleft()
         body = fetch_ok(page)
         if body is None:
             continue
