@@ -57,8 +57,10 @@ class RedirectError(Exception):
     pass
 
 
-def get(fetcher, url):
+def get(fetcher, url, link_origin=None):
     for _ in range(live_check.MAX_HOPS + 1):
+        if link_origin is not None and origin_of(url) == link_origin and urlsplit(url).path.startswith("/cdn-cgi/"):
+            return None  # Cloudflare's script handles these links in the browser.
         status, location, ctype, body = fetcher(url)
         if status not in REDIRECTS:
             return url, status, ctype, body
@@ -84,10 +86,17 @@ def run_checks(base_url, fetcher=None):
     def fetch_ok(url, source=None):
         where = f" (linked from {source})" if source else ""
         try:
-            final, status, ctype, body = get(fetcher, url)
+            result = get(fetcher, url, origin if source else None)
         except (*live_check.ERRORS, RedirectError) as error:
             failures.append(f"{url}{where} could not be fetched: {error!r}")
             return None
+        if result is None:
+            return None
+        final, status, ctype, body = result
+        if source and status == 999:
+            host = urlsplit(final).hostname or ""
+            if host == "linkedin.com" or host.endswith(".linkedin.com"):
+                return None  # Reachable, but LinkedIn blocks automated verification.
         if status not in ((200, 204) if source else (200,)):  # a page must be 200; a link may also be 204
             failures.append(f"{url}{where} returned status {status}")
             return None
