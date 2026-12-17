@@ -59,7 +59,8 @@ class RedirectError(Exception):
 
 def get(fetcher, url, link_origin=None):
     for _ in range(live_check.MAX_HOPS + 1):
-        if link_origin is not None and origin_of(url) == link_origin and urlsplit(url).path.startswith("/cdn-cgi/"):
+        local_link = link_origin is not None and origin_of(url) == link_origin
+        if local_link and urlsplit(url).path.startswith("/cdn-cgi/"):
             return None  # Cloudflare's script handles these links in the browser.
         status, location, ctype, body = fetcher(url)
         if status not in REDIRECTS:
