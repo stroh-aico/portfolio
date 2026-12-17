@@ -143,6 +143,70 @@ class LiveLinkTests(unittest.TestCase):
     def run_links(self, routes):
         return self.tool.run_checks(BASE, fake(routes, self.calls))
 
+    def test_local_cloudflare_links_are_never_fetched_even_after_redirect(self):
+        routes = {
+            f"{BASE}/": page("/cdn-cgi/l/email-protection#abc", "/go"),
+            f"{BASE}/go": (302, "/cdn-cgi/other?q=1", "", ""),
+        }
+        self.assertEqual(self.run_links(routes), [])
+        self.assertEqual(self.calls, [f"{BASE}/", f"{BASE}/go"])
+
+    def test_only_the_local_cloudflare_prefix_is_exempt(self):
+        links = ["https://outside.example/cdn-cgi/x", f"{BASE}:8443/cdn-cgi/x",
+                 f"{BASE}/nested/cdn-cgi/x", f"{BASE}/cdn-cgi"]
+        failures = self.run_links({f"{BASE}/": page(*links)})
+        self.assertEqual(self.calls[1:], links)
+        self.assertEqual(len(failures), len(links))
+        for url, failure in zip(links, failures):
+            self.assertIn(url, failure)
+            self.assertIn("404", failure)
+
+    def test_linkedin_999_is_accepted_at_the_final_host(self):
+        apex = "https://linkedin.com/in/example"
+        www = "https://www.linkedin.com/in/example"
+        landing = "https://uk.linkedin.com/in/example"
+        blocked = (999, None, "text/html", "")
+        routes = {
+            f"{BASE}/": page(apex, www, "/go"),
+            apex: blocked,
+            www: blocked,
+            f"{BASE}/go": (301, "/next", "", ""),
+            f"{BASE}/next": (302, landing, "", ""),
+            landing: blocked,
+        }
+        self.assertEqual(self.run_links(routes), [])
+        self.assertEqual(self.calls, list(routes))
+
+    def test_other_hosts_and_real_linkedin_errors_still_fail(self):
+        for host, status in (("notlinkedin.com", 999), ("linkedin.com.example", 999),
+                             ("linkedin.com", 404), ("www.linkedin.com", 503)):
+            with self.subTest(host=host, status=status):
+                url = f"https://{host}/profile"
+                failures = self.run_links({f"{BASE}/": page(url), url: (status, None, "", "")})
+                self.assertEqual(len(failures), 1)
+                self.assertIn(url, failures[0])
+                self.assertIn(str(status), failures[0])
+
+    def test_linkedin_exception_needs_both_a_link_and_a_linkedin_destination(self):
+        profile = "https://linkedin.com/profile"
+        outside = "https://outside.example/"
+        routes = {
+            f"{BASE}/": page(profile),
+            profile: (302, outside, "", ""),
+            outside: (999, None, "", ""),
+        }
+        failures = self.run_links(routes)
+        self.assertEqual(len(failures), 1)
+        self.assertIn(profile, failures[0])
+        self.assertIn("999", failures[0])
+        routes[f"{BASE}/"] = (302, profile, "", "")
+        routes[profile] = (999, None, "", "")
+        failures = self.run_links(routes)
+        self.assertEqual(len(failures), 1)
+        self.assertIn(f"{BASE}/", failures[0])
+        self.assertIn("999", failures[0])
+
+
     def test_healthy_site_passes_and_external_pages_are_not_crawled(self):
         routes = {
             f"{BASE}/": page("/about/", "https://other.example/x", "mailto:a@b.c", "#top", "/about/#team"),
