@@ -78,6 +78,11 @@ def origin_of(url):
     return parts.scheme, parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)
 
 
+def is_linkedin(url):
+    host = urlsplit(url).hostname or ""
+    return host == "linkedin.com" or host.endswith(".linkedin.com")
+
+
 def run_checks(base_url, fetcher=None):
     origin = origin_of(base_url)
     fetcher = fetcher or functools.partial(fetch, crawl_origin=origin)
@@ -94,10 +99,8 @@ def run_checks(base_url, fetcher=None):
         if result is None:
             return None
         final, status, ctype, body = result
-        if source and status == 999:
-            host = urlsplit(final).hostname or ""
-            if host == "linkedin.com" or host.endswith(".linkedin.com"):
-                return None  # Reachable, but LinkedIn blocks automated verification.
+        if source and status == 999 and is_linkedin(final):
+            return None  # Reachable, but LinkedIn blocks automated verification.
         if status not in ((200, 204) if source else (200,)):  # a page must be 200; a link may also be 204
             failures.append(f"{url}{where} returned status {status}")
             return None
