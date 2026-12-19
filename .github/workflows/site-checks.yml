@@ -34,9 +34,10 @@ jobs:
       - name: Build
         run: npm run build
       - name: Install Chromium for Playwright and axe
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - name: Workflow policy tests
         run: python -m unittest discover -s tests -p "test_*.py"
       # Playwright smoke, axe on every built page, internal links, Lighthouse CI (median of 3).
       - name: Site checks
+        env: { PLAYWRIGHT_WEBKIT: "1" }
         run: npm run check:all
