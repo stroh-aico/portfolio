@@ -157,6 +157,20 @@ test('hero has a viewport fallback and clips its photo layers', () => {
   expect(hero).toMatch(/overflow:\s*(hidden|clip);/);
 });
 
+function measurePhoneLayout() {
+  const hero = document.querySelector('.hero')!;
+  const card = document.querySelector('.cards article')!;
+  const bottom = hero.getBoundingClientRect().bottom;
+  const top = card.getBoundingClientRect().top;
+  const children = Array.from(hero.querySelectorAll('*'), el => el.getBoundingClientRect().bottom);
+  const pending = Array.from(hero.querySelectorAll('img')).filter(img => !img.complete).length;
+  const rows = new Set(Array.from(document.querySelectorAll('nav a'), a => a.getBoundingClientRect().top));
+  card.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const box = card.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return { bottom, top, children, pending, rows: rows.size, tappable: card.contains(hit) };
+}
+
 for (const [width, height] of [[360, 740], [375, 667], [390, 844], [430, 932], [844, 390]]) {
   for (const scenario of ['loaded', 'pending images', 'wrapped nav']) {
     test(`phone hero: ${width}x${height} ${scenario}`, async ({ page }) => {
@@ -179,19 +193,7 @@ for (const [width, height] of [[360, 740], [375, 667], [390, 844], [430, 932], [
       }
       try {
         await page.goto('/', { waitUntil: delayed ? 'domcontentloaded' : 'load' });
-        const layout = await page.evaluate(() => {
-          const hero = document.querySelector('.hero')!;
-          const card = document.querySelector('.cards article')!;
-          const bottom = hero.getBoundingClientRect().bottom;
-          const top = card.getBoundingClientRect().top;
-          const children = Array.from(hero.querySelectorAll('*'), el => el.getBoundingClientRect().bottom);
-          const pending = Array.from(hero.querySelectorAll('img')).filter(img => !img.complete).length;
-          const rows = new Set(Array.from(document.querySelectorAll('nav a'), a => a.getBoundingClientRect().top));
-          card.scrollIntoView({ block: 'center', behavior: 'instant' });
-          const box = card.getBoundingClientRect();
-          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-          return { bottom, top, children, pending, rows: rows.size, tappable: card.contains(hit) };
-        });
+        const layout = await page.evaluate(measurePhoneLayout);
         expect(layout.pending).toBe(delayed ? 4 : 0);
         if (scenario === 'wrapped nav') expect(layout.rows).toBe(2);
         expect(layout.bottom).toBeGreaterThanOrEqual(height);
