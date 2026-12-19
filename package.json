@@ -15,7 +15,7 @@
     "check:a11y": "playwright test tests/a11y.spec.ts",
     "check:links": "python scripts/check_links.py",
     "check:lighthouse": "lhci autorun --config=lighthouserc.json",
-    "check:all": "npm run check:smoke && npm run check:a11y && npm run check:links && npm run check:lighthouse"
+    "check:all": "npm run check:smoke && npm run check:a11y && playwright test tests/design.spec.ts && npm run check:links && npm run check:lighthouse"
   },
   "dependencies": {
     "astro": "^7.4.14"

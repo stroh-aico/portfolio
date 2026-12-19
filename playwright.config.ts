@@ -11,5 +11,10 @@ export default defineConfig({
     command: `npx astro preview --host 127.0.0.1 --port ${port}`,
     url: origin,
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    ...(process.env.PLAYWRIGHT_WEBKIT === '1'
+      ? [{ name: 'webkit', use: { browserName: 'webkit' as const } }]
+      : []),
+  ],
 });
