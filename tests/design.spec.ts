@@ -150,6 +150,61 @@ test('wide screens use at least 1400px while project paragraphs fit within 80ch'
   }
 });
 
+test('hero has a viewport fallback and clips its photo layers', () => {
+  const source = readFileSync('src/pages/index.astro', 'utf8');
+  const hero = source.match(/\.hero\s*\{([^}]+)\}/)![1];
+  expect.soft(hero).toMatch(/min-height:[^;]*100vh[^;]*;[\s\S]*min-height:[^;]*100svh/);
+  expect(hero).toMatch(/overflow:\s*(hidden|clip);/);
+});
+
+for (const [width, height] of [[360, 740], [375, 667], [390, 844], [430, 932], [844, 390]]) {
+  for (const scenario of ['loaded', 'pending images', 'wrapped nav']) {
+    test(`phone hero: ${width}x${height} ${scenario}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const delayed = scenario === 'pending images';
+      const gate = Promise.withResolvers<void>();
+      if (delayed) {
+        await page.route('**/_astro/*.jpeg', async (route) => {
+          await gate.promise;
+          await route.continue();
+        });
+      }
+      if (scenario === 'wrapped nav') {
+        // Force two rows even in landscape, before the first layout.
+        await page.route('/', async (route) => {
+          const response = await route.fetch();
+          const style = '<style>nav a { font-size: 200%; flex-basis: 40% }</style>';
+          await route.fulfill({ response, body: (await response.text()).replace('</head>', style + '</head>') });
+        });
+      }
+      try {
+        await page.goto('/', { waitUntil: delayed ? 'domcontentloaded' : 'load' });
+        const layout = await page.evaluate(() => {
+          const hero = document.querySelector('.hero')!;
+          const card = document.querySelector('.cards article')!;
+          const bottom = hero.getBoundingClientRect().bottom;
+          const top = card.getBoundingClientRect().top;
+          const children = Array.from(hero.querySelectorAll('*'), el => el.getBoundingClientRect().bottom);
+          const pending = Array.from(hero.querySelectorAll('img')).filter(img => !img.complete).length;
+          const rows = new Set(Array.from(document.querySelectorAll('nav a'), a => a.getBoundingClientRect().top));
+          card.scrollIntoView({ block: 'center', behavior: 'instant' });
+          const box = card.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return { bottom, top, children, pending, rows: rows.size, tappable: card.contains(hit) };
+        });
+        expect(layout.pending).toBe(delayed ? 4 : 0);
+        if (scenario === 'wrapped nav') expect(layout.rows).toBe(2);
+        expect(layout.bottom).toBeGreaterThanOrEqual(height);
+        expect(layout.top).toBeGreaterThanOrEqual(layout.bottom);
+        expect(Math.max(...layout.children)).toBeLessThanOrEqual(layout.bottom);
+        expect(layout.tappable).toBe(true);
+      } finally {
+        gate.resolve();
+      }
+    });
+  }
+}
+
 test('hero fills the first screen with a two by two photo grid', async ({ page }) => {
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 360, height: 740 }]) {
     const { width, height } = viewport;
